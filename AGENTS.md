@@ -6,7 +6,7 @@ Mic Toggle works on a single Mac with no agent or additional machines required. 
 
 ## Fresh Mac setup
 
-- The user can enable the app’s own **Control–Option–Command–M** shortcut. No second toggle or workflow is needed. Use the [1.0.1 ZIP and checksum instructions](README.md#install-mic-toggle-101) for the local candidate. Do not substitute the public 1.0 archive.
+- The user can enable the app’s own **Control–Option–Command–M** shortcut. No second toggle or workflow is needed. Use the [1.0.1 ZIP and checksum instructions](README.md#install-mic-toggle-101) for the v1.0.1 release. Do not substitute the v1.0 archive.
 - Launch only on request. The installed app lives in `/Applications/Mic Toggle.app`. A fresh Mac starts in **Monitor Only**. The user checks that the shortcut is free, selects **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** and verifies the checkmark. See [setup](README.md#set-up-the-shortcut) and [conflict troubleshooting](README.md#troubleshooting).
 - Each Mac remembers its own selection. A failed registration leaves Monitor Only active. Never add a second handler or retry by simulating a keypress.
 

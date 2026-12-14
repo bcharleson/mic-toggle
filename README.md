@@ -15,13 +15,13 @@ For a single-key alternative, choose **Direct F13 → Enable Direct F13** if F13
 
 ## Install Mic Toggle 1.0.1
 
-**Local release candidate for macOS 13 or later.** The universal ZIP contains both Apple silicon (`arm64`) and Intel (`x86_64`) code. Intel runtime behavior is untested. No developer tools are needed to use the prebuilt app. Version 1.0.1 is unpublished. The public v1.0 download has a different binary and checksum.
+[Mic Toggle 1.0.1](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0.1) requires **macOS 13 or later**. The universal ZIP contains both Apple silicon (`arm64`) and Intel (`x86_64`) code. Intel runtime behavior is untested. No developer tools are needed to use the prebuilt app.
 
 **macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. Leave security settings in place if macOS blocks it. A matching checksum verifies the file against the expected bytes. It cannot authenticate the publisher or guarantee that the app will open.
 
-1. Put both files from the same 1.0.1 package in one folder. Keep the original filenames.
-   - `MicToggle-1.0.1-macOS-universal.zip` contains Mic Toggle.app and the MIT license.
-   - `MicToggle-1.0.1-macOS-universal.zip.sha256` contains the ZIP’s SHA-256 checksum.
+1. Download both release files into the same folder. Keep the original filenames.
+   - [`MicToggle-1.0.1-macOS-universal.zip`](https://github.com/bcharleson/mic-toggle/releases/download/v1.0.1/MicToggle-1.0.1-macOS-universal.zip) contains Mic Toggle.app and the MIT license.
+   - [`MicToggle-1.0.1-macOS-universal.zip.sha256`](https://github.com/bcharleson/mic-toggle/releases/download/v1.0.1/MicToggle-1.0.1-macOS-universal.zip.sha256) contains the ZIP’s SHA-256 checksum.
 2. Open Terminal in that folder and run the following command.
 
    ```sh
