@@ -2,6 +2,25 @@
 
 Check and toggle your Mac’s default microphone from the menu bar and keyboard. The icon shows the current input state during meetings, dictation, voice chats and recording sessions. Quiet tones confirm observed changes. The app does not record audio.
 
+## Download and install on macOS 13 or later
+
+The planned **Mic Toggle 1.0** GitHub release includes one universal app for **Apple silicon and Intel Macs**. You can use it without Git, Xcode or a compiler.
+
+**macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. If macOS blocks it, leave your security settings in place. A checksum verifies the ZIP against the published hash. It cannot authenticate the publisher or guarantee that macOS will open the app.
+
+1. Once version 1.0 is published, open **Releases** on this repository’s GitHub page. Under **Assets** for version 1.0, download both files into the same folder. The separate **Source code** archives are for building from source.
+   - `MicToggle-1.0-macOS-universal.zip` contains `Mic Toggle.app` and the MIT license.
+   - `MicToggle-1.0-macOS-universal.zip.sha256` contains the ZIP’s SHA-256 checksum.
+2. Keep the original ZIP and filenames. Open Terminal in the download folder and run the following command.
+
+   ```sh
+   shasum -a 256 -c MicToggle-1.0-macOS-universal.zip.sha256
+   ```
+
+   Continue only if you see `MicToggle-1.0-macOS-universal.zip: OK`. The expected SHA-256 for this build is `3bd99dfadd65d703b7b226b7898f9309b8c71fbe68439fd051bd8af9c7e01080`.
+3. Double-click the ZIP in Finder. Open the extracted folder and drag `Mic Toggle.app` into Applications. Quit any older copy before replacing it.
+4. Open Mic Toggle from Applications. Look for the microphone in the menu bar, then [choose a shortcut](#pick-a-shortcut).
+
 ## Pick a shortcut
 
 Click the microphone in the menu bar. A checkmark shows which of three modes is active.
@@ -12,26 +31,7 @@ Click the microphone in the menu bar. A checkmark shows which of three modes is 
 
 The two direct shortcuts are presets. There is no custom key recorder. Choose one mode per Mac. Direct mode works while Mic Toggle is running and requires no Shortcuts workflow. Press the selected key once to toggle, then check the icon. Choose **Monitor Only** to release the shortcut.
 
-## Set up on a Mac
-
-Use macOS 13 or later with Xcode or Apple Command Line Tools and Swift 5.7 or newer. The ZIP contains source files, so double-clicking it only extracts the project. Copy it to each Mac and extract it there.
-
-In Terminal, enter the folder containing `build.sh`. If a copy is running from this folder, build in a separate source folder or quit that copy first.
-
-```sh
-sh build.sh test
-sh build.sh
-```
-
-The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. For one binary containing both Apple silicon and Intel code, run `sh build.sh universal` instead of `sh build.sh` with an SDK supporting both targets. This uses `lipo` and writes the same output path. A universal build still requires macOS 13 or newer.
-
-The build has an ad hoc signature and no notarization. macOS may block a downloaded copy. Building locally from reviewed source is the recommended setup. No installer or prebuilt download is included.
-
-When ready, launch from the same folder or double-click `Mic Toggle.app` inside `build/` in Finder.
-
-```sh
-open "build/Mic Toggle.app"
-```
+### Everyday use
 
 There is no Dock icon, main window or login item. Click the menu-bar icon for the input name, state, checked mode, warnings and **Quit Mic Toggle**. Launch manually after login. Quitting releases the shortcut and leaves the microphone as it is.
 
@@ -47,7 +47,7 @@ To switch builds safely, wait until outside calls. Confirm **Monitor Only** in t
 | Hollow mic with a dashed cradle | **Input level zero · mute unknown** | Gain is zero but silence is unverified |
 | Hollow mic with a dashed cradle | **Unsupported** | No supported master control |
 
-**Treat the hollow mic as potentially live.** Hover for details or use VoiceOver. An exclamation mark beside the icon signals a shortcut or input-control error. macOS tints the icon for the current menu bar. Auto-hide and limited space can hide it. Inspect `build/StatusPreview.png` for simulated light and dark appearances.
+**Treat the hollow mic as potentially live.** Hover for details or use VoiceOver. An exclamation mark beside the icon signals a shortcut or input-control error. macOS tints the icon for the current menu bar. Auto-hide and limited space can hide it. Source builds also generate `build/StatusPreview.png` with simulated light and dark appearances.
 
 A soft low tone indicates mute and a higher tone indicates unmute. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. External changes count. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
 
@@ -73,7 +73,28 @@ The selected mode persists on each Mac. If registration fails, the menu shows a 
 
 Run one copy per Mac. Keep the existing Quick Action with **Monitor Only**, or use one direct key on that Mac. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
 
-Each Mac is independent. There is no cross-Mac coordination or automatic unmute. An agent can read a single local snapshot with `"build/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
+Each Mac is independent. There is no cross-Mac coordination or automatic unmute. For a copy installed in Applications, a local agent can read one snapshot with `"/Applications/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
+
+## Optional build from source
+
+Extract the source archive on a Mac with Xcode or Apple Command Line Tools and Swift 5.7 or newer.
+
+In Terminal, enter the folder containing `build.sh`. If a copy is running from this folder, build in a separate source folder or quit that copy first.
+
+```sh
+sh build.sh test
+sh build.sh
+```
+
+The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. For one binary containing both Apple silicon and Intel code, run `sh build.sh universal` instead of `sh build.sh` with an SDK supporting both targets. This uses `lipo` and writes the same output path. A universal build still requires macOS 13 or newer.
+
+Local builds also use ad hoc signing and do not submit anything for notarization.
+
+When ready, launch from the same folder or double-click `Mic Toggle.app` inside `build/` in Finder.
+
+```sh
+open "build/Mic Toggle.app"
+```
 
 ## Verification
 
