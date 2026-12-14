@@ -1,16 +1,20 @@
 # Mic Toggle
 
-Mic Toggle shows the mute state of the default macOS input in the menu bar. It starts in **Monitor Only** on a fresh Mac. You can keep using your existing controls or enable a direct global keyboard shortcut. No Shortcuts workflow or Quick Action is required.
+Check and toggle your Mac’s default microphone from the menu bar and keyboard. The icon shows the current input state during meetings, dictation, voice chats and recording sessions. Quiet tones confirm observed changes. The app does not record audio.
 
-## One conversation across several Macs
+## Pick a shortcut
 
-Run one copy per Mac. Keep the existing Quick Action with **Monitor Only**, or use one direct key on that Mac. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
+Click the microphone in the menu bar. A checkmark shows which of three modes is active.
 
-Each Mac is independent. There is no cross-Mac coordination or automatic unmute. An agent can read a single local snapshot with `"build/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
+- **Monitor Only** is the first-run default. It registers no hotkey and never changes the mic. Keep it selected to use your existing Quick Action or other controls.
+- **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** enables Control–Option–Command–M. Only enable it if the shortcut is free. If a Quick Action already uses it, [switch safely](#migrate-from-a-quick-action).
+- **Direct F13 → Enable Direct F13** uses a single key. Choose this only if your keyboard has an available F13 key. It overrides the usual F13 action.
 
-## Build and launch
+The two direct shortcuts are presets. There is no custom key recorder. Choose one mode per Mac. Direct mode works while Mic Toggle is running and requires no Shortcuts workflow. Press the selected key once to toggle, then check the icon. Choose **Monitor Only** to release the shortcut.
 
-Use macOS 13 or later with Xcode or Apple Command Line Tools and Swift 5.7 or newer. On each Mac, extract a fresh copy of the source or clone the repository. Skip any existing `build/` directory when copying between Macs.
+## Set up on a Mac
+
+Use macOS 13 or later with Xcode or Apple Command Line Tools and Swift 5.7 or newer. The ZIP contains source files, so double-clicking it only extracts the project. Copy it to each Mac and extract it there.
 
 In Terminal, enter the folder containing `build.sh`. If a copy is running from this folder, build in a separate source folder or quit that copy first.
 
@@ -21,9 +25,9 @@ sh build.sh
 
 The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. For one binary containing both Apple silicon and Intel code, run `sh build.sh universal` instead of `sh build.sh` with an SDK supporting both targets. This uses `lipo` and writes the same output path. A universal build still requires macOS 13 or newer.
 
-The build has an ad hoc signature and no notarization. macOS may block a downloaded copy. Building locally from reviewed source is the recommended setup. Normal outside-the-App-Store distribution would require Developer ID signing and Apple notarization.
+The build has an ad hoc signature and no notarization. macOS may block a downloaded copy. Building locally from reviewed source is the recommended setup. No installer or prebuilt download is included.
 
-When ready, launch from the same folder.
+When ready, launch from the same folder or double-click `Mic Toggle.app` inside `build/` in Finder.
 
 ```sh
 open "build/Mic Toggle.app"
@@ -47,13 +51,9 @@ To switch builds safely, wait until outside calls. Confirm **Monitor Only** in t
 
 A soft low tone indicates mute and a higher tone indicates unmute. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. External changes count. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
 
-## Choose one control path
+## Shortcut conflicts
 
-- **Monitor Only** registers no hotkey and never writes microphone properties. Use it with system controls or an existing Quick Action.
-- **Direct ⌃⌥⌘M** uses Control–Option–Command–M (US M key position). If free, choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M**.
-- **Direct F13** uses the single F13 key. Choose **Direct F13 → Enable Direct F13** only if this key is available and unused. It overrides the usual F13 action.
-
-Check the selected mode in the menu. The choice persists on this Mac. Direct control works only while the app is running. If exclusive registration fails, the app shows a warning and returns to Monitor Only. Free the key and reselect the mode to retry. Some Services and application shortcuts may still intercept a key even after successful registration.
+The selected mode persists on each Mac. If registration fails, the menu shows a warning and the app returns to Monitor Only. Free the key and reselect the mode to retry. Some Services or application shortcuts may still intercept a key even after successful registration. The M shortcut uses the physical US M key position.
 
 ### Migrate from a Quick Action
 
@@ -68,6 +68,12 @@ Check the selected mode in the menu. The choice persists on this Mac. Direct con
 - A set master mute bit takes priority. A writable mute switch leaves gain untouched. Without a switch, gain-based control requires writable master gain and a driver mapping zero to negative infinity dB. A finite minimum may still pass audio. Devices with only per-channel controls are unsupported. Read-only controls can report state but cannot be toggled.
 - For gain-based mute, the app saves the previous nonzero level by device UID in local preferences and requests that exact value on unmute. If no saved value exists, set a level manually in System Settings → Sound → Input. If the switch and gain disagree, check both controls.
 - Direct mode requests one change per press and checks immediately. While waiting for the driver it also rechecks every 25 ms for about 750 ms. Held-key repeats and new presses during a pending write are ignored. A timeout warns without retrying the write. A late driver change can still occur. Timing depends on keyboard delivery, the driver and output buffering.
+
+## Optional use with voice agents and multiple Macs
+
+Run one copy per Mac. Keep the existing Quick Action with **Monitor Only**, or use one direct key on that Mac. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
+
+Each Mac is independent. There is no cross-Mac coordination or automatic unmute. An agent can read a single local snapshot with `"build/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
 
 ## Verification
 
@@ -88,4 +94,4 @@ The code uses Swift and the macOS SDK (AppKit, Foundation, Core Graphics, Core A
 
 ## License
 
-No license has been selected yet.
+[MIT License](LICENSE) · Copyright (c) 2026 Mic Toggle contributors
