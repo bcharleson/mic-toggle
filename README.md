@@ -1,37 +1,36 @@
 # Mic Toggle
 
-Check and toggle your Mac’s default microphone from the menu bar and keyboard. The icon shows the current input state during meetings, dictation, voice chats and recording sessions. Quiet tones confirm observed changes. The app does not record audio.
+Use **Control–Option–Command–M (⌃⌥⌘M)** to mute or unmute your Mac’s default microphone. Mic Toggle handles the shortcut itself and shows the input state in the menu bar. No separate workflow is required. The app does not record audio.
 
-## Download and install on macOS 13 or later
+## Set up the shortcut
 
-The links and checksum below are for the published 1.0 release. The 1.0.1 source adds an indicator fix that is not in those downloads.
+1. [Install Mic Toggle 1.0.1](#install-mic-toggle-101) and open it from Applications. Click the microphone in the menu bar. A fresh Mac starts in **Monitor Only**, so the app has no shortcut until you choose one.
+2. Check that **⌃⌥⌘M** is free. If another app or service uses it, [resolve the conflict](#troubleshooting) first. Only one control should handle each press.
+3. Choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M**. Reopen the menu and confirm the checkmark beside **Direct ⌃⌥⌘M**.
+4. Outside a call, press the shortcut once. Check the icon and device name. If the change is confirmed, press again to restore the starting state. If the icon is hollow or a warning appears, check the input controls before pressing again.
 
-[Mic Toggle 1.0](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0) is a universal app for **macOS 13 or later**. The ZIP includes Apple silicon (`arm64`) and Intel (`x86_64`) slices. The Intel slice has not been tested on an Intel Mac. You can use the app without Git, Xcode or a compiler.
+Keep Mic Toggle running. The mode is saved on this Mac. **Each Mac’s microphone state is independent.** Muting this computer leaves every other computer unchanged.
 
-**macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. If macOS blocks it, leave your security settings in place. A checksum verifies the ZIP against the published hash. It cannot authenticate the publisher or guarantee that macOS will open the app.
+For a single-key alternative, choose **Direct F13 → Enable Direct F13** if F13 is free. This replaces the previous hotkey and overrides normal F13 use. Choose **Monitor Only** to release the app’s shortcut and keep the indicator. These are the only modes.
 
-1. Open the [v1.0 release](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0). Under **Assets**, download both files into the same folder. The separate **Source code** archives are for building from source.
-   - `MicToggle-1.0-macOS-universal.zip` contains `Mic Toggle.app` and the MIT license.
-   - `MicToggle-1.0-macOS-universal.zip.sha256` contains the ZIP’s SHA-256 checksum.
-2. Keep the original ZIP and filenames. Open Terminal in the download folder and run the following command.
+## Install Mic Toggle 1.0.1
+
+**Local release candidate for macOS 13 or later.** The universal ZIP contains both Apple silicon (`arm64`) and Intel (`x86_64`) code. Intel runtime behavior is untested. No developer tools are needed to use the prebuilt app. Version 1.0.1 is unpublished. The public v1.0 download has a different binary and checksum.
+
+**macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. Leave security settings in place if macOS blocks it. A matching checksum verifies the file against the expected bytes. It cannot authenticate the publisher or guarantee that the app will open.
+
+1. Put both files from the same 1.0.1 package in one folder. Keep the original filenames.
+   - `MicToggle-1.0.1-macOS-universal.zip` contains Mic Toggle.app and the MIT license.
+   - `MicToggle-1.0.1-macOS-universal.zip.sha256` contains the ZIP’s SHA-256 checksum.
+2. Open Terminal in that folder and run the following command.
 
    ```sh
-   shasum -a 256 -c MicToggle-1.0-macOS-universal.zip.sha256
+   shasum -a 256 -c MicToggle-1.0.1-macOS-universal.zip.sha256
    ```
 
-   Continue only if you see `MicToggle-1.0-macOS-universal.zip: OK`. The expected SHA-256 for this build is `3bd99dfadd65d703b7b226b7898f9309b8c71fbe68439fd051bd8af9c7e01080`.
+   Continue only if you see `MicToggle-1.0.1-macOS-universal.zip: OK`. The expected SHA-256 is `9fc43694776bf4e4f7b3676c8d6289f5b84679a182e108457197b378749e1194`.
 3. Double-click the ZIP in Finder. Open the extracted folder and drag `Mic Toggle.app` into Applications. Quit any older copy before replacing it.
-4. Open Mic Toggle from Applications. Look for the microphone in the menu bar, then [choose a shortcut](#pick-a-shortcut).
-
-## Pick a shortcut
-
-Click the microphone in the menu bar. A checkmark shows which of three modes is active.
-
-- **Monitor Only** is the first-run default. It registers no hotkey and never changes the mic. Keep it selected to use your existing Quick Action or other controls.
-- **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** enables Control–Option–Command–M. Only enable it if the shortcut is free. If a Quick Action already uses it, [switch safely](#migrate-from-a-quick-action).
-- **Direct F13 → Enable Direct F13** uses a single key. Choose this only if your keyboard has an available F13 key. It overrides the usual F13 action.
-
-The two direct shortcuts are presets. There is no custom key recorder. Choose one mode per Mac. Direct mode works while Mic Toggle is running and requires no Shortcuts workflow. Press the selected key once to toggle, then check the icon. Choose **Monitor Only** to release the shortcut.
+4. Open Mic Toggle from Applications, then [set up the shortcut](#set-up-the-shortcut).
 
 ### Everyday use
 
@@ -53,15 +52,17 @@ To switch builds safely, wait until outside calls. Confirm **Monitor Only** in t
 
 A soft low tone indicates mute and a higher tone indicates unmute. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. External changes count. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
 
-## Shortcut conflicts
+## Troubleshooting
 
-The selected mode persists on each Mac. If registration fails, the menu shows a warning and the app returns to Monitor Only. Free the key and reselect the mode to retry. Some Services or application shortcuts may still intercept a key even after successful registration. The M shortcut uses the physical US M key position.
+### Shortcut unavailable or toggles twice
 
-### Migrate from a Quick Action
+If registration fails, the menu shows a warning and the app returns to Monitor Only. If a press toggles twice, select **Monitor Only** yourself. Check System Settings → Keyboard → Keyboard Shortcuts → Services and other apps for duplicate assignments. Free the key before reselecting the direct mode, or choose an unused F13. The M shortcut uses the physical US M key position.
+
+### If an existing Quick Action uses the same keys
 
 1. Outside a call, restore any input level saved by the Quick Action. Mic Toggle cannot access that saved state. To try direct control first without reassigning the chord, use a free F13 key.
 2. Choose **Monitor Only**. Remove just the keyboard assignment in Shortcuts or System Settings → Keyboard → Keyboard Shortcuts → Services. Keep the action. Check for synced bindings on each Mac and verify that pressing the chord no longer changes the input.
-3. Enable **Direct ⌃⌥⌘M** and test below. Never assign the chord to both paths.
+3. Enable **Direct ⌃⌥⌘M** and [test outside a call](#verification). Never assign the chord to both paths.
 4. To revert, restore the original level while direct mode is available, select **Monitor Only**, then restore the Quick Action’s assignment.
 
 ## Behavior and limits
@@ -73,7 +74,7 @@ The selected mode persists on each Mac. If registration fails, the menu shows a 
 
 ## Optional use with voice agents and multiple Macs
 
-Run one copy per Mac. Keep the existing Quick Action with **Monitor Only**, or use one direct key on that Mac. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
+Run one copy per Mac and select one direct shortcut on each. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
 
 Each Mac is independent. There is no cross-Mac coordination or automatic unmute. For a copy installed in Applications, a local agent can read one snapshot with `"/Applications/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
 
@@ -105,7 +106,7 @@ open "build/Mic Toggle.app"
 For a manual check, leave calls, dictation and recordings. Use a private location and comfortable output volume.
 
 1. Note the default input, mute state and gain. Confirm the menu names that device. Check the icon, tooltip and VoiceOver label on light and dark menu bars.
-2. Using one chosen control path, toggle once. Compare with the input controls. Expect one tone for a verified change and no repeat when holding a direct key. Toggle back and verify the original level.
+2. Press the selected direct shortcut once. Compare with the input controls. Expect one tone for a verified change and no repeat when holding a direct key. Toggle back and verify the original level.
 3. If available, change mute externally and restore it. Switch inputs and back. Check for a silent device change. Verify warnings on unavailable inputs and check that a hollow mic never reports definite mute.
 4. If a change fails, inspect the menu and actual device controls before retrying. Restore the original input, level and mute state before returning to a call.
 
