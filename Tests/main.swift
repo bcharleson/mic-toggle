@@ -36,6 +36,34 @@ func check(_ condition: Bool, line: Int = #line) {
     count += 1
 }
 
+// Five independent local inputs. Reading status cannot toggle any of them.
+let inputs = (0..<5).map { index -> Fake in
+    let input = Fake()
+    input.device = Device(id: UInt32(index + 1), uid: "fake-uid", name: "Private input")
+    input.mute = index == 0 ? 0 : 1
+    return input
+}
+func expectStatus(_ input: Fake, _ state: String, _ code: Int32, line: Int = #line) {
+    let report = statusReport(input)
+    let object = try? JSONSerialization.jsonObject(with: Data(report.json.utf8)) as? [String: String]
+    check(object == ["scope": "local_default_input", "state": state], line: line)
+    check(report.code == code && input.writes.isEmpty, line: line)
+}
+expectStatus(inputs[0], "unmuted", 1)
+for input in inputs.dropFirst() { expectStatus(input, "muted", 0) }
+inputs[0].mute = 1
+expectStatus(inputs[0], "muted", 0)
+inputs[1].mute = 0
+expectStatus(inputs[1], "unmuted", 1)
+inputs[2].device = nil
+expectStatus(inputs[2], "unknown", 2)
+inputs[3].native = false
+expectStatus(inputs[3], "unsupported", 2)
+inputs[3].level = 0
+expectStatus(inputs[3], "zero_unverified", 2)
+inputs[4].switchDuringRead = true
+expectStatus(inputs[4], "unknown", 2)
+
 let fake = Fake()
 let mic = Controller(fake)
 func expect(_ state: State, _ cue: Cue? = nil, line: Int = #line) {

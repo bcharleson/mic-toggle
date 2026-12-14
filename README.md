@@ -2,6 +2,12 @@
 
 Mic Toggle shows the mute state of the default macOS input in the menu bar. It starts in **Monitor Only** on a fresh Mac. You can keep using your existing controls or enable a direct global keyboard shortcut. No Shortcuts workflow or Quick Action is required.
 
+## One conversation across several Macs
+
+Run one copy per Mac. Keep the existing Quick Action with **Monitor Only**, or use one direct key on that Mac. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
+
+Each Mac is independent. There is no cross-Mac coordination or automatic unmute. An agent can read a single local snapshot with `"build/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
+
 ## Build and launch
 
 Use macOS 13 or later with Xcode or Apple Command Line Tools and Swift 5.7 or newer. On each Mac, extract a fresh copy of the source or clone the repository. Skip any existing `build/` directory when copying between Macs.
@@ -13,7 +19,9 @@ sh build.sh test
 sh build.sh
 ```
 
-The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. The locally built app is not notarized.
+The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. For one binary containing both Apple silicon and Intel code, run `sh build.sh universal` instead of `sh build.sh` with an SDK supporting both targets. This uses `lipo` and writes the same output path. A universal build still requires macOS 13 or newer.
+
+The build has an ad hoc signature and no notarization. macOS may block a downloaded copy. Building locally from reviewed source is the recommended setup. Normal outside-the-App-Store distribution would require Developer ID signing and Apple notarization.
 
 When ready, launch from the same folder.
 
@@ -63,7 +71,7 @@ Check the selected mode in the menu. The choice persists on this Mac. Direct con
 
 ## Verification
 
-`sh build.sh test` uses fake devices, simulated registrations, isolated preferences and in-memory image buffers. It checks input changes, uncertain readings, duplicate events, device switches, level restoration, write failures, timeouts, conflicts and held keys. It inspects generated tone samples without playback and checks the template masks at 1× and 2× with simulated light and dark backgrounds. It does not test real hardware, global key delivery or the live menu bar.
+`sh build.sh test` uses fake devices, simulated registrations, isolated preferences and in-memory image buffers. It checks read-only status JSON and exit codes across five independent simulated inputs, input changes, uncertain readings, duplicate events, device switches, level restoration, write failures, timeouts, conflicts and held keys. It inspects generated tone samples without playback and checks the template masks at 1× and 2× with simulated light and dark backgrounds. It does not test real hardware, global key delivery or the live menu bar.
 
 For a manual check, leave calls, dictation and recordings. Use a private location and comfortable output volume.
 

@@ -69,3 +69,18 @@ final class Controller {
         return hasMute || hardware.zeroIsSilent(on: device) ? .unmuted : .unsupported
     }
 }
+
+// A one-shot local observation. Only a confirmed mute is a successful mute check.
+func statusReport(_ hardware: Hardware) -> (json: String, code: Int32) {
+    let state = Controller(hardware).observe().snapshot.state
+    let value: String
+    let code: Int32
+    switch state {
+    case .muted: (value, code) = ("muted", 0)
+    case .unmuted: (value, code) = ("unmuted", 1)
+    case .unknown: (value, code) = ("unknown", 2)
+    case .unsupported: (value, code) = ("unsupported", 2)
+    case .zeroUnverified: (value, code) = ("zero_unverified", 2)
+    }
+    return (#"{"scope":"local_default_input","state":"\#(value)"}"#, code)
+}

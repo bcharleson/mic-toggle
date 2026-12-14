@@ -130,6 +130,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+// Handle CLI requests before AppKit, preferences, sounds or key registration.
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["--status"] {
+    let result = statusReport(Audio())
+    print(result.json)
+    exit(result.code)
+}
+if arguments.contains(where: { $0.hasPrefix("--") }) {
+    FileHandle.standardError.write(Data("Usage: MicToggle --status\n".utf8))
+    exit(64)
+}
+
 let application = NSApplication.shared
 application.setActivationPolicy(.accessory)
 let delegate = App()
