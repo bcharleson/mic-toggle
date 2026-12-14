@@ -1,0 +1,83 @@
+# Mic Toggle
+
+Mic Toggle shows the mute state of the default macOS input in the menu bar. It starts in **Monitor Only** on a fresh Mac. You can keep using your existing controls or enable a direct global keyboard shortcut. No Shortcuts workflow or Quick Action is required.
+
+## Build and launch
+
+Use macOS 13 or later with Xcode or Apple Command Line Tools and Swift 5.7 or newer. On each Mac, extract a fresh copy of the source or clone the repository. Skip any existing `build/` directory when copying between Macs.
+
+In Terminal, enter the folder containing `build.sh`. If a copy is running from this folder, build in a separate source folder or quit that copy first.
+
+```sh
+sh build.sh test
+sh build.sh
+```
+
+The first command runs simulations. The second builds for the current architecture, generates artwork, signs the app locally with an ad hoc signature and verifies it. Neither command launches Mic Toggle, registers a shortcut, accesses the microphone or downloads packages. If the compiler is missing, check `xcrun swiftc --version` and the selected developer tools. The locally built app is not notarized.
+
+When ready, launch from the same folder.
+
+```sh
+open "build/Mic Toggle.app"
+```
+
+There is no Dock icon, main window or login item. Click the menu-bar icon for the input name, state, checked mode, warnings and **Quit Mic Toggle**. Launch manually after login. Quitting releases the shortcut and leaves the microphone as it is.
+
+To switch builds safely, wait until outside calls. Confirm **Monitor Only** in the old copy, quit it, wait for its icon to disappear, then open the new copy by its exact path. Verify the device and mode. Keep the old build until satisfied. To roll back, quit the new copy before opening the old one. Copies share preferences on the same Mac.
+
+## Read the indicator
+
+| Icon | Menu and accessibility state | Meaning |
+| --- | --- | --- |
+| Solid mic | **Mic On** | Default input reports unmuted |
+| Slashed mic | **Muted** | Default input reports muted |
+| Hollow mic with a dashed cradle | **Unknown** | Input missing, changed during a read or unreadable |
+| Hollow mic with a dashed cradle | **Input level zero · mute unknown** | Gain is zero but silence is unverified |
+| Hollow mic with a dashed cradle | **Unsupported** | No supported master control |
+
+**Treat the hollow mic as potentially live.** Hover for details or use VoiceOver. An exclamation mark beside the icon signals a shortcut or input-control error. macOS tints the icon for the current menu bar. Auto-hide and limited space can hide it. Inspect `build/StatusPreview.png` for simulated light and dark appearances.
+
+A soft low tone indicates mute and a higher tone indicates unmute. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. External changes count. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
+
+## Choose one control path
+
+- **Monitor Only** registers no hotkey and never writes microphone properties. Use it with system controls or an existing Quick Action.
+- **Direct ⌃⌥⌘M** uses Control–Option–Command–M (US M key position). If free, choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M**.
+- **Direct F13** uses the single F13 key. Choose **Direct F13 → Enable Direct F13** only if this key is available and unused. It overrides the usual F13 action.
+
+Check the selected mode in the menu. The choice persists on this Mac. Direct control works only while the app is running. If exclusive registration fails, the app shows a warning and returns to Monitor Only. Free the key and reselect the mode to retry. Some Services and application shortcuts may still intercept a key even after successful registration.
+
+### Migrate from a Quick Action
+
+1. Outside a call, restore any input level saved by the Quick Action. Mic Toggle cannot access that saved state. To try direct control first without reassigning the chord, use a free F13 key.
+2. Choose **Monitor Only**. Remove just the keyboard assignment in Shortcuts or System Settings → Keyboard → Keyboard Shortcuts → Services. Keep the action. Check for synced bindings on each Mac and verify that pressing the chord no longer changes the input.
+3. Enable **Direct ⌃⌥⌘M** and test below. Never assign the chord to both paths.
+4. To revert, restore the original level while direct mode is available, select **Monitor Only**, then restore the Quick Action’s assignment.
+
+## Behavior and limits
+
+- Core Audio notifications and a one-second fallback check track the default device. Very fast transitions may be missed. The indicator describes driver controls. It cannot establish acoustic silence, a hardware switch outside Core Audio, or the input, mute or recording state of an individual app.
+- A set master mute bit takes priority. A writable mute switch leaves gain untouched. Without a switch, gain-based control requires writable master gain and a driver mapping zero to negative infinity dB. A finite minimum may still pass audio. Devices with only per-channel controls are unsupported. Read-only controls can report state but cannot be toggled.
+- For gain-based mute, the app saves the previous nonzero level by device UID in local preferences and requests that exact value on unmute. If no saved value exists, set a level manually in System Settings → Sound → Input. If the switch and gain disagree, check both controls.
+- Direct mode requests one change per press and checks immediately. While waiting for the driver it also rechecks every 25 ms for about 750 ms. Held-key repeats and new presses during a pending write are ignored. A timeout warns without retrying the write. A late driver change can still occur. Timing depends on keyboard delivery, the driver and output buffering.
+
+## Verification
+
+`sh build.sh test` uses fake devices, simulated registrations, isolated preferences and in-memory image buffers. It checks input changes, uncertain readings, duplicate events, device switches, level restoration, write failures, timeouts, conflicts and held keys. It inspects generated tone samples without playback and checks the template masks at 1× and 2× with simulated light and dark backgrounds. It does not test real hardware, global key delivery or the live menu bar.
+
+For a manual check, leave calls, dictation and recordings. Use a private location and comfortable output volume.
+
+1. Note the default input, mute state and gain. Confirm the menu names that device. Check the icon, tooltip and VoiceOver label on light and dark menu bars.
+2. Using one chosen control path, toggle once. Compare with the input controls. Expect one tone for a verified change and no repeat when holding a direct key. Toggle back and verify the original level.
+3. If available, change mute externally and restore it. Switch inputs and back. Check for a silent device change. Verify warnings on unavailable inputs and check that a hollow mic never reports definite mute.
+4. If a change fails, inspect the menu and actual device controls before retrying. Restore the original input, level and mute state before returning to a call.
+
+## Privacy and dependencies
+
+The app reads device properties without opening a recording stream. It records no audio, makes no network requests and uses no analytics. The selected mode and any saved device levels stay in local preferences. Do not include preferences or personal device details in reports.
+
+The code uses Swift and the macOS SDK (AppKit, Foundation, Core Graphics, Core Audio and Carbon hot key APIs). The shell build uses installed tools including xcrun, swiftc, plutil, iconutil and codesign. No third-party packages, credentials or downloaded assets are required. Original vector paths live in `Sources/MicIcon.swift`. `Tools/main.swift` renders the icon and previews. `Sources/Cue.swift` synthesizes the tones. Generated artifacts stay under the ignored `build/` directory.
+
+## License
+
+No license has been selected yet.
