@@ -14,6 +14,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let detail = NSMenuItem()
     private let warning = NSMenuItem()
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private lazy var inputRefresh = InputRefresh(schedule: { action in
+        let timer = Timer(timeInterval: 0.10, repeats: false) { _ in action() }
+        RunLoop.main.add(timer, forMode: .common)
+    }, refresh: { [weak self] in self?.refresh() })
     private var displayed: Snapshot?
     private var stopListening: (() -> Void)?
     private let sounds: [Cue: NSSound?] = [
@@ -108,7 +112,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         problem.isHidden = issue == nil
         if stopListening == nil || displayed?.device != current.device {
             stopListening?()
-            stopListening = audio.listen(to: current.device) { [weak self] in self?.refresh() }
+            stopListening = audio.listen(to: current.device) { [weak self] in self?.inputRefresh.notified() }
         }
         displayed = current
         detail.title = current.state.label
@@ -117,6 +121,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.title = ""
             button.imagePosition = .imageOnly
             button.image = MicIcon(current.state).image(warning: issue != nil)
+            button.needsDisplay = true
             let description = ["Default microphone", detail.title, device.title, issue].compactMap { $0 }
             button.setAccessibilityLabel(description.joined(separator: ", "))
             button.toolTip = description.joined(separator: "\n")

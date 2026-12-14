@@ -18,6 +18,8 @@ final class Fake: WritableHardware {
     var native = true
     var gain = true
     var silent = false
+    var db: Float?
+    func currentDecibels(on device: Device) -> Float? { db }
     var mute: Float? = 0
     var level: Float? = 0.73
 
@@ -63,6 +65,54 @@ inputs[3].level = 0
 expectStatus(inputs[3], "zero_unverified", 2)
 inputs[4].switchDuringRead = true
 expectStatus(inputs[4], "unknown", 2)
+
+// External notification bursts may precede the real change. The first
+// follow-up must update the icon without a menu click or a second hotkey.
+let external = Fake()
+external.device = a
+let observer = Controller(external)
+var updates: [(State, MicIcon, Cue?)] = []
+var scheduled: [() -> Void] = []
+let inputRefresh = InputRefresh(schedule: { scheduled.append($0) }, refresh: {
+    let event = observer.observe()
+    updates.append((event.snapshot.state, MicIcon(event.snapshot.state), event.cue))
+})
+inputRefresh.notified()
+inputRefresh.notified()
+check(scheduled.count == 1 && updates.last!.1 == .open)
+external.mute = 1
+scheduled.removeFirst()()
+check(updates.last!.1 == .muted && updates.last!.2 == .mute)
+inputRefresh.notified()
+check(updates.last!.2 == nil)
+external.mute = 0
+scheduled.removeFirst()()
+check(updates.last!.1 == .open && updates.last!.2 == .unmute)
+external.level = 0
+external.db = -Float.infinity
+inputRefresh.notified()
+check(updates.last!.1 == .muted && updates.last!.2 == .mute)
+expectStatus(external, "muted", 0)
+scheduled.removeFirst()()
+check(updates.last!.2 == nil)
+external.level = 0.7
+external.db = -5
+inputRefresh.notified()
+check(updates.last!.1 == .open && updates.last!.2 == .unmute)
+check(updates.compactMap { $0.2 } == [.mute, .unmute, .mute, .unmute])
+external.silent = true
+external.level = 0
+for db in [Float(-40), .nan, .infinity] {
+    external.db = db
+    inputRefresh.notified()
+    check(updates.last!.0 == .zeroUnverified && updates.last!.1 == .uncertain && updates.last!.2 == nil)
+    expectStatus(external, "zero_unverified", 2)
+}
+external.db = nil
+external.device = b
+scheduled.removeFirst()()
+check(updates.last!.1 == .muted && updates.last!.2 == nil)
+check(external.writes.isEmpty)
 
 let fake = Fake()
 let mic = Controller(fake)
@@ -177,6 +227,13 @@ for scale in [1, 2] {
         check(image.isTemplate && image.size == NSSize(width: 18, height: 18))
         let pixels = mask(image, scale: scale)
         masks.append(pixels)
+        // Both ends of the diagonal must reach the corners of the muted
+        // icon. A solid or hollow mic must leave those same pixels clear.
+        for point in [2, 15] {
+            let coordinate = point * scale
+            let alpha = pixels[coordinate * 18 * scale + coordinate]
+            check(icon == .muted ? alpha > 200 : alpha == 0)
+        }
         // The capsule must be hollow only in the uncertain state.
         if icon != .muted {
             let center = pixels[(6 * scale) * (18 * scale) + 9 * scale]

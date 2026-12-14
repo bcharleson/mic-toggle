@@ -82,11 +82,11 @@ enum MicIcon: CaseIterable {
         line(6.6, 1.1, 11.4, 1.1)
         if self == .muted {
             c.setBlendMode(.clear)
-            c.setLineWidth(4)
-            line(2, 16, 16, 2)
+            c.setLineWidth(4.8)
+            line(1.6, 16.4, 16.4, 1.6)
             c.setBlendMode(.normal)
-            c.setLineWidth(1.8)
-            line(2, 16, 16, 2)
+            c.setLineWidth(2.3)
+            line(1.6, 16.4, 16.4, 1.6)
         }
         c.endTransparencyLayer()
     }

@@ -50,6 +50,17 @@ struct Audio: Hardware {
         }
     }
 
+    private var decibels: Address {
+        address(kAudioDevicePropertyVolumeDecibels, kAudioDevicePropertyScopeInput)
+    }
+
+    func currentDecibels(on device: Device) -> Float? {
+        var property = decibels
+        guard AudioObjectHasProperty(device.id, &property) else { return nil }
+        // Invalid or temporarily unreadable current gain cannot prove silence.
+        return get(device.id, property, Float.nan) ?? .nan
+    }
+
     func zeroIsSilent(on device: Device) -> Bool {
         let conversion = address(kAudioDevicePropertyVolumeScalarToDecibels, kAudioDevicePropertyScopeInput)
         return get(device.id, conversion, Float(0)) == -Float.infinity
@@ -68,6 +79,8 @@ struct Audio: Hardware {
         add(AudioObjectID(kAudioObjectSystemObject), address(kAudioHardwarePropertyDefaultInputDevice))
         if let device {
             add(device.id, address(kAudioDevicePropertyDeviceIsAlive))
+            var db = decibels
+            if AudioObjectHasProperty(device.id, &db) { add(device.id, db) }
             for control in [Control.mute, .level] where has(control, on: device) {
                 add(device.id, property(control))
             }

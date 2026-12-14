@@ -4,6 +4,8 @@ Check and toggle your Mac’s default microphone from the menu bar and keyboard.
 
 ## Download and install on macOS 13 or later
 
+The links and checksum below are for the published 1.0 release. The 1.0.1 source adds an indicator fix that is not in those downloads.
+
 [Mic Toggle 1.0](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0) is a universal app for **macOS 13 or later**. The ZIP includes Apple silicon (`arm64`) and Intel (`x86_64`) slices. The Intel slice has not been tested on an Intel Mac. You can use the app without Git, Xcode or a compiler.
 
 **macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. If macOS blocks it, leave your security settings in place. A checksum verifies the ZIP against the published hash. It cannot authenticate the publisher or guarantee that macOS will open the app.
@@ -64,8 +66,8 @@ The selected mode persists on each Mac. If registration fails, the menu shows a 
 
 ## Behavior and limits
 
-- Core Audio notifications and a one-second fallback check track the default device. Very fast transitions may be missed. The indicator describes driver controls. It cannot establish acoustic silence, a hardware switch outside Core Audio, or the input, mute or recording state of an individual app.
-- A set master mute bit takes priority. A writable mute switch leaves gain untouched. Without a switch, gain-based control requires writable master gain and a driver mapping zero to negative infinity dB. A finite minimum may still pass audio. Devices with only per-channel controls are unsupported. Read-only controls can report state but cannot be toggled.
+- Core Audio notifications and a one-second fallback check track the default device. Version 1.0.1 also rechecks about 100 ms after a notification burst begins in case the driver reported the change early. Very fast transitions may be missed. The indicator describes driver controls. It cannot establish acoustic silence, a hardware switch outside Core Audio, or the input, mute or recording state of an individual app.
+- A set master mute bit takes priority. In 1.0.1, when the input gain is zero and the driver offers a current dB reading, the monitor requires negative infinity dB to confirm silence. A finite or unreadable value leaves mute unverified. If that property is absent, the monitor uses the driver’s zero-to-dB conversion. A writable mute switch leaves gain untouched. Without a switch, gain-based control requires writable master gain and a driver mapping zero to negative infinity dB. A finite minimum may still pass audio. Devices with only per-channel controls are unsupported. Read-only controls can report state but cannot be toggled.
 - For gain-based mute, the app saves the previous nonzero level by device UID in local preferences and requests that exact value on unmute. If no saved value exists, set a level manually in System Settings → Sound → Input. If the switch and gain disagree, check both controls.
 - Direct mode requests one change per press and checks immediately. While waiting for the driver it also rechecks every 25 ms for about 750 ms. Held-key repeats and new presses during a pending write are ignored. A timeout warns without retrying the write. A late driver change can still occur. Timing depends on keyboard delivery, the driver and output buffering.
 

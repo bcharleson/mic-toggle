@@ -15,6 +15,7 @@ protocol Hardware {
     func has(_ control: Control, on device: Device) -> Bool
     func read(_ control: Control, on device: Device) -> Float?
     func zeroIsSilent(on device: Device) -> Bool
+    func currentDecibels(on device: Device) -> Float?
 }
 
 struct Snapshot: Equatable {
@@ -64,6 +65,11 @@ final class Controller {
             return .unknown
         }
         if level == 0 {
+            // An external volume change may leave the mute bit clear. Some
+            // drivers report the current dB value but lack scalar conversion.
+            if let db = hardware.currentDecibels(on: device) {
+                return db == -Float.infinity ? .muted : .zeroUnverified
+            }
             return hardware.zeroIsSilent(on: device) ? .muted : .zeroUnverified
         }
         return hasMute || hardware.zeroIsSilent(on: device) ? .unmuted : .unsupported
@@ -83,4 +89,28 @@ func statusReport(_ hardware: Hardware) -> (json: String, code: Int32) {
     case .zeroUnverified: (value, code) = ("zero_unverified", 2)
     }
     return (#"{"scope":"local_default_input","state":"\#(value)"}"#, code)
+}
+
+// Some drivers notify before the new value is readable. Refresh immediately
+// and coalesce bursts into one follow-up. Both reads use the same observer.
+final class InputRefresh {
+    private var pending = false
+    private let schedule: (@escaping () -> Void) -> Void
+    private let refresh: () -> Void
+
+    init(schedule: @escaping (@escaping () -> Void) -> Void, refresh: @escaping () -> Void) {
+        self.schedule = schedule
+        self.refresh = refresh
+    }
+
+    func notified() {
+        refresh()
+        guard !pending else { return }
+        pending = true
+        schedule { [weak self] in
+            guard let self else { return }
+            self.pending = false
+            self.refresh()
+        }
+    }
 }
