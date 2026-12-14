@@ -4,11 +4,11 @@ Check and toggle your Mac’s default microphone from the menu bar and keyboard.
 
 ## Download and install on macOS 13 or later
 
-The planned **Mic Toggle 1.0** GitHub release includes one universal app for **Apple silicon and Intel Macs**. You can use it without Git, Xcode or a compiler.
+[Mic Toggle 1.0](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0) is a universal app for **macOS 13 or later**. The ZIP includes Apple silicon (`arm64`) and Intel (`x86_64`) slices. The Intel slice has not been tested on an Intel Mac. You can use the app without Git, Xcode or a compiler.
 
 **macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. If macOS blocks it, leave your security settings in place. A checksum verifies the ZIP against the published hash. It cannot authenticate the publisher or guarantee that macOS will open the app.
 
-1. Once version 1.0 is published, open **Releases** on this repository’s GitHub page. Under **Assets** for version 1.0, download both files into the same folder. The separate **Source code** archives are for building from source.
+1. Open the [v1.0 release](https://github.com/bcharleson/mic-toggle/releases/tag/v1.0). Under **Assets**, download both files into the same folder. The separate **Source code** archives are for building from source.
    - `MicToggle-1.0-macOS-universal.zip` contains `Mic Toggle.app` and the MIT license.
    - `MicToggle-1.0-macOS-universal.zip.sha256` contains the ZIP’s SHA-256 checksum.
 2. Keep the original ZIP and filenames. Open Terminal in the download folder and run the following command.
