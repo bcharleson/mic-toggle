@@ -6,13 +6,13 @@ Mic Toggle works on a single Mac with no agent or additional machines required. 
 
 ## Fresh Mac setup
 
-- The user can enable the app’s own **Control–Option–Command–M** shortcut. No second toggle or workflow is needed. Use the [1.0.1 ZIP and checksum instructions](README.md#install-mic-toggle-101) for the v1.0.1 release. Do not substitute the v1.0 archive.
+- The user can enable the app’s own **Control–Option–Command–M** shortcut. No second toggle or workflow is needed. Use the [1.1.0 ZIP and checksum instructions](README.md#install-mic-toggle-110) for the v1.1.0 release. Do not substitute an older archive.
 - Launch only on request. The installed app lives in `/Applications/Mic Toggle.app`. A fresh Mac starts in **Monitor Only**. The user checks that the shortcut is free, selects **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** and verifies the checkmark. See [setup](README.md#set-up-the-shortcut) and [conflict troubleshooting](README.md#troubleshooting).
 - Each Mac remembers its own selection. A failed registration leaves Monitor Only active. Never add a second handler or retry by simulating a keypress.
 
-## Hold to Talk (source only)
+## Hold to Talk
 
-The user can enable [Hold to Talk](README.md#hold-to-talk-unreleased-source-only) on a muted input with a direct shortcut selected. It changes the same shortcut’s behavior. Never infer mute from key release, a timeout or a mode name. Check the actual state. A new default input can be live while the old one is unavailable. See the [device checks](VOICE.md) before relying on a handoff.
+The user can enable [Hold to Talk](README.md#hold-to-talk) on a muted input with a direct shortcut selected. It changes the same shortcut’s behavior. Never infer mute from key release, a timeout or a mode name. Check the actual state. A new default input can be live while the old one is unavailable. See the [device checks](VOICE.md) before relying on a handoff.
 
 ## Optional source build
 
