@@ -68,7 +68,7 @@ Release requests mute on the original device, even after a short tap. A switch o
    shasum -a 256 -c MicToggle-1.1.0-macOS-universal.zip.sha256
    ```
 
-   Continue only if you see `MicToggle-1.1.0-macOS-universal.zip: OK`. The expected SHA-256 is `213c23920e6cd2254e8b826b0decac87a272eb84a3de5309e4cec0de2fb9eab0`.
+   Continue only if you see `MicToggle-1.1.0-macOS-universal.zip: OK`. The expected SHA-256 is `5c6a9c38e025089acbe7ae3c9f0838f90f5add01921c12716807b87206a82e1a`.
 3. Double-click the ZIP in Finder and drag `Mic Toggle.app` into Applications. Quit any older copy before replacing it.
 4. Open Mic Toggle from Applications, then [set up the shortcut](#set-up-the-shortcut).
 
