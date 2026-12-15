@@ -6,6 +6,9 @@ enum Mode: String, CaseIterable {
     case chord = "Direct ⌃⌥⌘M"
     case single = "Direct F13"
 
+    case custom = "Custom Shortcut"
+    var hotKeyID: UInt32 { self == .custom ? 3 : (self == .chord ? 1 : 2) }
+
     var code: UInt32 { UInt32(self == .chord ? kVK_ANSI_M : kVK_F13) }
     var flags: UInt32 { self == .chord ? UInt32(controlKey | optionKey | cmdKey) : 0 }
 }
@@ -15,9 +18,12 @@ final class Shortcut {
     private var down = false
     private(set) var mode = Mode.monitor
     private(set) var error: String?
+    var recording = false
     var action: (() -> Void)?
+    var keyUp: (() -> Void)?
 
     func select(_ next: Mode, register: (Mode) throws -> () -> Void) {
+        if down { keyUp?() }
         release?()
         release = nil
         mode = .monitor
@@ -35,13 +41,15 @@ final class Shortcut {
     func event(_ key: Mode, pressed: Bool) {
         guard mode != .monitor, mode == key, down != pressed else { return }
         down = pressed
-        if pressed { action?() }
+        if recording { return }
+        if pressed { action?() } else { keyUp?() }
     }
 
     deinit { release?() }
 }
 
 final class Registrar {
+    var custom = KeyBinding.load(.standard)
     private var handler: EventHandlerRef?
     private let shortcut: Shortcut
     private static let signature: UInt32 = 0x4D696354
@@ -62,15 +70,21 @@ final class Registrar {
                     return OSStatus(eventNotHandledErr)
                 }
                 let registrar = Unmanaged<Registrar>.fromOpaque(context).takeUnretainedValue()
-                registrar.shortcut.event(key.id == 1 ? .chord : .single,
+                guard key.id == registrar.shortcut.mode.hotKeyID else { return noErr }
+                registrar.shortcut.event(registrar.shortcut.mode,
                                          pressed: GetEventKind(event) == kEventHotKeyPressed)
                 return noErr
             }, 2, &types, Unmanaged.passUnretained(self).toOpaque(), &handler)
         }
+        if mode == .custom && custom == nil {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(paramErr),
+                          userInfo: [NSLocalizedDescriptionKey: "Choose a custom shortcut first"])
+        }
+        let binding = mode == .custom ? custom : nil
         var ref: EventHotKeyRef?
         let status = handler == nil ? OSStatus(eventNotHandledErr) :
-            RegisterEventHotKey(mode.code, mode.flags,
-                EventHotKeyID(signature: Self.signature, id: mode == .chord ? 1 : 2),
+            RegisterEventHotKey(binding?.code ?? mode.code, binding?.flags ?? mode.flags,
+                EventHotKeyID(signature: Self.signature, id: mode.hotKeyID),
                 GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &ref)
         guard status == noErr, let ref else {
             let reason = status == eventHotKeyExistsErr ? "Shortcut already in use" : "Shortcut failed (\(status))"

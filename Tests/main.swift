@@ -7,9 +7,13 @@ final class Fake: WritableHardware {
     var allows = true
     var accepts = true
     var writes: [Float] = []
+    var otherDevice: Device?
+    var writeDevices: [Device] = []
+    func matches(_ device: Device) -> Bool { self.device == device || otherDevice == device }
     func writable(_ control: Control, on device: Device) -> Bool { allows }
     func write(_ value: Float, to control: Control, on device: Device) -> Bool {
-        precondition(device == self.device && (control == .mute) == native)
+        precondition(matches(device) && (control == .mute) == native)
+        writeDevices.append(device)
         writes.append(value)
         return accepts
     }
@@ -193,7 +197,7 @@ func crossings(_ cue: Cue) -> Int {
     }
     check(samples.first == 0 && samples.last == 0)
     let peak = samples.map { abs($0) }.max()!
-    check((1100...1200).contains(peak))
+    check((1750...1800).contains(peak))
     return zip(samples, samples.dropFirst()).filter { $0 <= 0 && $1 > 0 }.count
 }
 check(crossings(.mute) < crossings(.unmute))
@@ -218,6 +222,39 @@ func mask(_ image: NSImage, scale: Int) -> [UInt8] {
     image.draw(at: .zero, from: .zero, operation: .copy, fraction: 1)
     let bytes = c.data!.assumingMemoryBound(to: UInt8.self)
     return (0..<(width * height)).map { bytes[4 * $0 + 3] }
+}
+
+// A nonzero screen origin and reserved menu/Dock space must be respected.
+let visible = NSRect(x: -1440, y: 40, width: 1440, height: 830)
+check(HUDPosition.off.frame(in: visible) == nil)
+check(HUDPosition.topRight.frame(in: visible) == NSRect(x: -96, y: 836, width: 88, height: 26))
+check(HUDPosition.topLeft.frame(in: visible)?.origin == NSPoint(x: -1432, y: 836))
+check(HUDPosition.bottomLeft.frame(in: visible)?.origin == NSPoint(x: -1432, y: 48))
+check(HUDPosition.bottomRight.frame(in: visible)?.origin == NSPoint(x: -96, y: 48))
+check(MicIcon(.muted).hudLabel == "MUTED")
+check(MicIcon(.unmuted).hudLabel == "MIC ON")
+for state in [State.unknown, .unsupported, .zeroUnverified] {
+    check(MicIcon(state).hudLabel == "UNKNOWN")
+}
+for scale in [1, 2] {
+    let size = HUDPosition.topRight.frame(in: visible)!.size
+    let badges = MicIcon.allCases.map { icon -> [UInt8] in
+        let image = NSImage(size: size, flipped: false) { rect in
+            icon.drawHUD(in: rect)
+            return true
+        }
+        let pixels = mask(image, scale: scale)
+        let width = Int(size.width) * scale
+        check(pixels.first == 0 && pixels.last == 0)
+        check((190...225).contains(pixels[13 * scale * width + 6 * scale]))
+        for region in [8..<24, 28..<80] {
+            check((5..<21).contains { y in
+                region.contains { x in pixels[(y * width + x) * scale] > 245 }
+            })
+        }
+        return pixels
+    }
+    check(Set(badges).count == 3)
 }
 
 for scale in [1, 2] {
@@ -356,4 +393,351 @@ fake.level = 0.63
 let restored = mic.observe()
 restarted.verify(restored.snapshot)
 check(!restarted.busy && restarted.message == nil && restored.cue == nil)
+
+// No Carbon registration or live device. Driver readback is advanced by hand.
+func exerciseHold() {
+    let driver = Fake()
+    driver.device = a
+    driver.mute = 1
+    let monitor = Controller(driver)
+    var time = 0.0
+    let control = Direct(driver, defaults: prefs, now: { time })
+    let keys = Shortcut()
+    keys.action = { control.beginHold(monitor.observe().snapshot) }
+    keys.keyUp = { control.endHold() }
+    keys.select(.chord, register: register)
+    func press() { keys.event(.chord, pressed: true) }
+    func release() { keys.event(.chord, pressed: false) }
+    @discardableResult
+    func observe(timeout: Bool = false) -> Cue? {
+        let result = monitor.observe()
+        control.verify(result.snapshot, timedOut: timeout)
+        return result.cue
+    }
+    press()
+    press()
+    check(driver.writes == [0] && control.holding && control.checking)
+    check(observe() == nil && control.holdDetail == "Checking input…")
+    driver.mute = 0
+    check(observe() == .unmute && control.holding && !control.checking)
+    release()
+    release()
+    check(driver.writes == [0,1] && control.checking)
+    check(observe() == nil && monitor.observe().snapshot.state == .unmuted)
+    driver.mute = 1
+    check(observe() == .mute && !control.busy && control.message == nil)
+
+    // A key-up before readback must never be lost or toggle open again.
+    press()
+    release()
+    check(driver.writes.suffix(2) == [0,1])
+    observe()
+    check(control.checking)
+    driver.mute = 0
+    time += 0.15
+    observe()
+    check(driver.writes.suffix(3) == [0,1,1])
+    driver.mute = 1
+    time += 0.7
+    observe()
+    check(!control.busy)
+
+    // Already on, absent, read-only and unverified devices must not open.
+    let countBefore = driver.writes.count
+    driver.mute = 0
+    press(); release()
+    driver.device = nil
+    press(); release()
+    driver.device = a
+    driver.mute = 1
+    driver.allows = false
+    press(); release()
+    driver.allows = true
+    for state in [State.unknown, .unsupported, .zeroUnverified, .unmuted] {
+        control.beginHold(Snapshot(device: a, state: state))
+        control.endHold()
+    }
+    check(driver.writes.count == countBefore && !control.busy)
+
+    press()
+    driver.mute = 0
+    observe()
+    driver.mute = 1
+    observe()
+    press()
+    release()
+    check(!control.busy && driver.writes.count == countBefore + 1)
+
+    // Lost key-up. Cap the hold without accepting repeated key-downs.
+    press()
+    driver.mute = 0
+    observe()
+    time += Direct.holdLimit + 1
+    observe()
+    check(driver.writes.last == 1 && !control.holding)
+    driver.mute = 1
+    observe()
+    press()
+    check(!control.busy && control.message != nil)
+    release()
+
+    // Losing an active registration also closes the hold.
+    press()
+    driver.mute = 0
+    observe()
+    keys.select(.single) { _ in throw NSError(domain: "test", code: 1) }
+    check(keys.mode == .monitor && keys.error != nil && driver.writes.last == 1)
+    driver.mute = 1
+    observe()
+    keys.select(.chord, register: register)
+
+    // Switch defaults while held. Target the original device only.
+    press()
+    driver.mute = 0
+    observe()
+    driver.otherDevice = a
+    driver.device = b
+    observe()
+    check(driver.writeDevices.last == a && driver.writes.last == 1)
+    driver.mute = 1
+    observe()
+    release()
+    check(!control.busy && control.message != nil)
+    driver.otherDevice = nil
+    driver.device = a
+    press()
+    driver.device = Device(id: a.id, uid: "reused", name: a.name)
+    let beforeReuse = driver.writes.count
+    release()
+    check(driver.writes.count == beforeReuse && control.message != nil && !control.busy)
+
+    driver.device = a
+    press()
+    observe(timeout: true)
+    check(!control.holding && driver.writes.suffix(2) == [0,1])
+    release()
+    time += 1
+    observe()
+
+    press()
+    driver.mute = 0
+    observe()
+    driver.accepts = false
+    release()
+    check(control.message != nil && control.checking)
+    time += 0.2
+    observe()
+    time += 1
+    observe()
+    check(!control.busy && control.message != nil && monitor.observe().snapshot.state == .unmuted)
+
+    // Gain-only devices reuse their saved level. Never guess a new level.
+    driver.accepts = true
+    driver.native = false
+    driver.silent = true
+    driver.device = Device(id: 77, uid: "hold-gain", name: "USB")
+    driver.level = 0
+    let beforeGain = driver.writes.count
+    press(); release()
+    check(driver.writes.count == beforeGain && control.message != nil)
+    driver.level = 0.42
+    control.toggle(monitor.observe().snapshot)
+    driver.level = 0
+    observe()
+    press()
+    driver.level = 0.42
+    observe()
+    release()
+    driver.level = 0
+    observe()
+    check(driver.writes.suffix(3) == [0,0.42,0] && !control.busy)
+}
+exerciseHold()
+// Exercise the real panel button offscreen, connected only to fake hardware.
+func exerciseHUD() {
+    _ = NSApplication.shared
+    let driver = Fake()
+    driver.device = a
+    let monitor = Controller(driver)
+    let control = Direct(driver)
+    let panel = MicHUD { shown in
+        control.toggleFromHUD(shown, current: monitor.observe().snapshot)
+    }
+    let button = panel.contentView as! Badge
+    check(!panel.ignoresMouseEvents && !panel.canBecomeKey && !panel.canBecomeMain)
+    func show() {
+        let snapshot = monitor.observe().snapshot
+        control.verify(snapshot)
+        button.show(snapshot, busy: control.busy)
+    }
+    show()
+    check(driver.writes.isEmpty && button.isEnabled)
+    button.performClick(nil)
+    check(driver.writes == [1])
+    show()
+    check(!button.isEnabled)
+    driver.mute = 1
+    show()
+    driver.device = b
+    button.performClick(nil)
+    check(driver.writes == [1])
+    show()
+    driver.mute = 0
+    button.performClick(nil)
+    check(driver.writes == [1])
+    driver.mute = 1
+    show()
+    button.performClick(nil)
+    check(driver.writes == [1, 0] && driver.writeDevices == [a, b])
+    driver.mute = 0
+    show()
+    driver.mute = nil
+    show()
+    check(!button.isEnabled)
+    driver.mute = 1
+    show()
+    control.beginHold(monitor.observe().snapshot)
+    show()
+    check(!button.isEnabled)
+}
+exerciseHUD()
+// Local events go straight to the offscreen button. No system input is posted.
+func exerciseDrag() {
+    let defaultsName = "MicToggleTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: defaultsName)!
+    defer { defaults.removePersistentDomain(forName: defaultsName) }
+    let area = NSRect(x: -1500, y: 60, width: 1500, height: 900)
+    let saved = HUDPlacement(origin: NSPoint(x: -1200, y: 600), display: "external", visible: area)
+    saved.save(to: defaults)
+    check(HUDPlacement.load(from: defaults) == saved)
+    check(saved.frame(in: area).origin == NSPoint(x: -1200, y: 600))
+    check(saved.frame(in: area.offsetBy(dx: 1500, dy: -60)).origin == NSPoint(x: 300, y: 540))
+    check(saved.frame(in: NSRect(x: 0, y: 0, width: 200, height: 120)).origin == NSPoint(x: 112, y: 0))
+    var clicks = 0
+    let panel = MicHUD { _ in clicks += 1 }
+    panel.setFrame(NSRect(origin: NSPoint(x: 80, y: 100), size: HUDPosition.size), display: false)
+    let badge = panel.contentView as! Badge
+    check(!badge.isFlipped && panel.level.rawValue > NSWindow.Level.floating.rawValue)
+    check(panel.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))
+    let live = Snapshot(device: a, state: .unmuted)
+    badge.show(live, busy: false)
+    var drops = 0
+    badge.moveHUD = { _, _, ended in if ended { drops += 1 } }
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat) {
+        let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 12),
+            modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        switch type {
+        case .mouseMoved: badge.mouseMoved(with: event)
+        case .leftMouseDown: badge.mouseDown(with: event)
+        case .leftMouseDragged: badge.mouseDragged(with: event)
+        case .leftMouseUp: badge.mouseUp(with: event)
+        default: preconditionFailure()
+        }
+    }
+    check(panel.acceptsMouseMovedEvents)
+    badge.updateTrackingAreas()
+    badge.updateTrackingAreas()
+    let tracking = badge.trackingAreas.filter {
+        $0.options.contains([.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited])
+    }
+    check(tracking.count == 1)
+    for width: CGFloat in [88, 226, 440] {
+        panel.setContentSize(HUDSize(width).size)
+        let grip = min(14, width * 0.09)
+        for x in [1, grip - 0.5, width - grip, width - 1] {
+            mouse(.mouseMoved, x)
+            check(NSCursor.current == .resizeLeftRight)
+            if !NSApp.isActive {
+                check(badge.resizeHint != nil && (badge.resizeHint!.midX < width / 2) == (x < width / 2))
+            }
+        }
+        for x in [grip, width / 2, width - grip - 0.5] {
+            mouse(.mouseMoved, x)
+            check(NSCursor.current == .arrow && badge.resizeHint == nil)
+        }
+        mouse(.mouseMoved, 2)
+        badge.mouseExited(with: NSEvent())
+        check(NSCursor.current == .arrow && badge.resizeHint == nil)
+    }
+    check(clicks == 0 && drops == 0)
+    panel.setContentSize(HUDPosition.size)
+    mouse(.leftMouseDown, 20); mouse(.leftMouseUp, 22)
+    check(clicks == 1 && drops == 0)
+    mouse(.leftMouseDown, 20); mouse(.leftMouseDragged, 24)
+    check(badge.dragging)
+    mouse(.leftMouseUp, 20)
+    check(!badge.dragging && drops == 1 && clicks == 1)
+    mouse(.leftMouseDown, 20); mouse(.leftMouseUp, 170)
+    check(drops == 2 && clicks == 1)
+    mouse(.leftMouseDown, 20)
+    badge.show(Snapshot(device: b, state: .muted), busy: false)
+    mouse(.leftMouseUp, 20)
+    check(clicks == 1)
+    badge.show(live, busy: true)
+    mouse(.leftMouseDown, 20); mouse(.leftMouseUp, 60)
+    check(drops == 3 && clicks == 1)
+    badge.show(live, busy: false)
+    var resized: NSRect?
+    badge.resizeHUD = { frame, ending in if ending { resized = frame } }
+    mouse(.leftMouseDown, 85); mouse(.leftMouseUp, 85)
+    check(clicks == 1 && resized == nil)
+    mouse(.leftMouseDown, 85); mouse(.leftMouseDragged, 180); mouse(.leftMouseUp, 85)
+    check(resized?.width == 88 && clicks == 1 && drops == 3)
+    mouse(.leftMouseDown, 3); mouse(.leftMouseUp, -85)
+    check(resized?.size == NSSize(width: 176, height: 52) && resized?.maxX == panel.frame.maxX)
+    mouse(.leftMouseDown, 84); mouse(.leftMouseUp, 900)
+    check(resized?.width == 440 && clicks == 1 && drops == 3)
+    mouse(.leftMouseDown, 32); mouse(.leftMouseUp, 32)
+    check(clicks == 2)
+    HUDSize(208).save(defaults)
+    check(HUDSize.load(defaults).width == 208 && HUDSize(-1).width == 88)
+    for factor in 1...5 {
+        let size = HUDSize(CGFloat(88 * factor)).size
+        let rect = HUDPosition.topRight.frame(in: area, size: size)!
+        check(rect.maxX == area.maxX - 8 && rect.maxY == area.maxY - 8)
+        let location = HUDPlacement(origin: rect.origin, display: "test", visible: area, size: size)
+        check(location.frame(in: area, size: size) == rect)
+        for icon in MicIcon.allCases {
+            let image = NSImage(size: size, flipped: false) { icon.drawHUD(in: $0); return true }
+            let pixels = mask(image, scale: 1)
+            for region in [8..<24, 28..<80] {
+                check((5*factor..<21*factor).contains { y in
+                    (region.lowerBound*factor..<region.upperBound*factor).contains { x in
+                        pixels[y * Int(size.width) + x] > 245
+                    }
+                })
+            }
+            check(pixels.last == 0)
+        }
+    }
+    let plain = KeyBinding(code: 0, modifiers: [], characters: "a")!
+    let combo = KeyBinding(code: 0, modifiers: [.shift,.command,.option], characters: "a")!
+    check(plain.label == "A" && plain.flags == 0 && plain.mode == .custom)
+    check(combo.label == "⌥⇧⌘A" && combo.flags == 0xB00)
+    check(KeyBinding(code: 46, modifiers: [.control,.option,.command], characters: "m")?.mode == .chord)
+    check(KeyBinding(code: 105, modifiers: [], characters: "")?.mode == .single)
+    check(KeyBinding(code: 122, modifiers: [], characters: "")?.label == "F1")
+    check(KeyBinding(code: 53, modifiers: [], characters: "") == nil)
+    check(KeyBinding(code: 56, modifiers: [.shift], characters: "") == nil)
+    combo.save(defaults)
+    check(KeyBinding.load(defaults) == combo)
+    let keys = Shortcut()
+    var fired = 0
+    keys.action = { fired += 1 }
+    keys.select(.custom) { _ in return {} }
+    keys.recording = true
+    keys.event(.custom, pressed: true)
+    keys.event(.custom, pressed: false)
+    check(fired == 0)
+    keys.recording = false
+    keys.event(.custom, pressed: true)
+    keys.event(.custom, pressed: true)
+    keys.event(.custom, pressed: false)
+    check(fired == 1)
+    keys.select(.custom) { _ in throw NSError(domain: "conflict", code: 1) }
+    check(keys.mode == .monitor && keys.error != nil)
+}
+exerciseDrag()
+MainActor.assumeIsolated { exerciseUpdates() }
 print("Passed \(count) simulated checks.")

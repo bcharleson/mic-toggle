@@ -3,7 +3,7 @@ import Foundation
 enum Cue {
     case mute, unmute
 
-    // Short mono PCM tones with smooth edges and a peak below -28 dBFS.
+    // Short mono PCM tones with smooth edges and a peak near -25 dBFS.
     var wave: Data {
         let rate = 44100
         let frames = rate / 10
@@ -27,7 +27,7 @@ enum Cue {
         for i in 0..<frames {
             let envelope = sin(.pi * Double(i) / Double(frames - 1))
             let phase = 2 * .pi * frequency * Double(i) / Double(rate)
-            append(Int16(1200 * envelope * envelope * sin(phase)))
+            append(Int16(1800 * envelope * envelope * sin(phase)))
         }
         return data
     }

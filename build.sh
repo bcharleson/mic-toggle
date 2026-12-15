@@ -5,28 +5,52 @@ target="$(uname -m)-apple-macosx13.0"
 mkdir -p build
 case "${1:-build}" in
     test)
-        xcrun swiftc -target "$target" -swift-version 5 Sources/Controller.swift Sources/Cue.swift Sources/Direct.swift Sources/Shortcut.swift Sources/MicIcon.swift Tests/main.swift -o build/tests
+        xcrun swiftc -target "$target" -swift-version 5 Sources/Controller.swift Sources/Cue.swift Sources/Direct.swift Sources/Shortcut.swift Sources/KeyBinding.swift Sources/MicIcon.swift Sources/MicHUD.swift Sources/Updates.swift Sources/Settings.swift Tests/UpdateTests.swift Tests/main.swift -o build/tests
         build/tests
         ;;
-    build|universal)
+    test-sparkle)
         app="build/Mic Toggle.app"
+        frameworks="$app/Contents/Frameworks"
+        codesign --verify --deep --all-architectures --strict "$app"
+        xcrun swiftc -target "$target" -swift-version 5 -F "$frameworks" -framework Sparkle \
+            -Xlinker -rpath -Xlinker '@executable_path/Mic Toggle.app/Contents/Frameworks' \
+            Sources/Updates.swift Sources/SparkleDriver.swift Tests/SparkleSmoke.swift -o build/sparkle-tests
+        build/sparkle-tests "$PWD/$app"
+        ;;
+    build|universal)
+        sh Tools/sparkle.sh
+        sparkle=build/deps/Sparkle
+        app="build/Mic Toggle.app"
+        mkdir -p "$app/Contents/Frameworks"
+        ditto "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
         mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/MicToggle.iconset
         xcrun swiftc -target "$target" -swift-version 5 Sources/Controller.swift Sources/Cue.swift Sources/MicIcon.swift Tools/main.swift -o build/icons
         build/icons
         iconutil -c icns build/MicToggle.iconset -o "$app/Contents/Resources/MicToggle.icns"
         plutil -lint Info.plist
         cp Info.plist "$app/Contents/Info.plist"
+        cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
+        if [ -n "${SPARKLE_FEED_URL:-}${SPARKLE_PUBLIC_ED_KEY:-}" ]; then
+            : "${SPARKLE_FEED_URL:?Both Sparkle release values are required}"
+            : "${SPARKLE_PUBLIC_ED_KEY:?Both Sparkle release values are required}"
+            plutil -insert SUFeedURL -string "$SPARKLE_FEED_URL" "$app/Contents/Info.plist"
+            plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_ED_KEY" "$app/Contents/Info.plist"
+        fi
+        compile_app() {
+            xcrun swiftc -target "$1" -swift-version 5 -O -F "$sparkle" -framework Sparkle \
+                -Xlinker -rpath -Xlinker '@executable_path/../Frameworks' Sources/*.swift -o "$2"
+        }
         binary="$app/Contents/MacOS/MicToggle"
         if [ "${1:-build}" = universal ]; then
             for arch in arm64 x86_64; do
-                xcrun swiftc -target "$arch-apple-macosx13.0" -swift-version 5 -O Sources/*.swift -o "build/MicToggle-$arch"
+                compile_app "$arch-apple-macosx13.0" "build/MicToggle-$arch"
             done
             xcrun lipo -create build/MicToggle-arm64 build/MicToggle-x86_64 -output "$binary"
         else
-            xcrun swiftc -target "$target" -swift-version 5 -O Sources/*.swift -o "$binary"
+            compile_app "$target" "$binary"
         fi
         codesign --force --sign - "$app"
-        codesign --verify --all-architectures --strict --verbose "$app"
+        codesign --verify --deep --all-architectures --strict --verbose "$app"
         ;;
-    *) echo "Usage: ./build.sh [build|universal|test]" >&2; exit 2 ;;
+    *) echo "Usage: ./build.sh [build|universal|test|test-sparkle]" >&2; exit 2 ;;
 esac

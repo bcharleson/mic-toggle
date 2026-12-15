@@ -95,6 +95,13 @@ struct Audio: Hardware {
 }
 
 extension Audio: WritableHardware {
+    // A key-up can arrive after a default-device switch. Never close a
+    // replacement device that happens to reuse the original audio object ID.
+    func matches(_ device: Device) -> Bool {
+        get(device.id, address(kAudioDevicePropertyDeviceIsAlive), UInt32(0)) == 1 &&
+            string(device.id, kAudioDevicePropertyDeviceUID) == device.uid
+    }
+
     func writable(_ control: Control, on device: Device) -> Bool {
         var address = property(control)
         var flag = DarwinBoolean(false)
