@@ -69,3 +69,48 @@ import Foundation
     model.setAutomatic(false)
     check(!driver.automatic)
 }
+
+// RFC 8032 §7.1, test 2. Only the published public bytes, message and
+// signature are used. No private material or generated key is needed.
+func exerciseReleaseCheck() {
+    let key = "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="
+    let signature = "kqAJqfDUyrhyDoILX2QlQKKye1QWUD+Ps3YiI+vbadoIWsHkPhWZbkWPNhPQ8R2MOHsurrQwKu6wDSkWErsMAA=="
+    let feed = "https://bcharleson.github.io/mic-toggle/appcast.xml"
+    let filename = "MicToggle-1.1.1-macOS-universal.zip"
+    let info: [String: Any] = [
+        "CFBundleIdentifier": "local.mictoggle.MicToggle", "CFBundleVersion": "4",
+        "CFBundleShortVersionString": "1.1.1", "SUFeedURL": feed, "SUPublicEDKey": key,
+        "SUVerifyUpdateBeforeExtraction": true, "SUEnableAutomaticChecks": false, "SUAllowsAutomaticUpdates": false
+    ]
+    let xml = """
+    <rss version="2.0" xmlns:sparkle="\(ReleaseCheck.namespace)"><channel><item>
+    <sparkle:version>4</sparkle:version><sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+    <enclosure url="https://github.com/bcharleson/mic-toggle/releases/download/v1.1.1/\(filename)"
+        length="1" sparkle:edSignature="\(signature)"/>
+    </item></channel></rss>
+    """
+    func valid(_ text: String, previous: Int = 3, byte: UInt8 = 0x72, actual: [String: Any]? = nil) -> Bool {
+        do {
+            try ReleaseCheck.validate(info: actual ?? info, previous: previous, feed: feed, key: key,
+                                      filename: filename, archive: Data([byte]), xml: Data(text.utf8))
+            return true
+        } catch { return false }
+    }
+    check(valid(xml))
+    check(!valid(xml, byte: 0x73))
+    check(!valid(xml, previous: 4))
+    check(!valid(xml.replacingOccurrences(of: signature, with: "")))
+    check(!valid(xml.replacingOccurrences(of: "length=\"1\"", with: "length=\"2\"")))
+    check(!valid(xml.replacingOccurrences(of: "v1.1.1/", with: "v1.1.0/")))
+    check(!valid(xml.replacingOccurrences(of: ">4<", with: ">3<")))
+    check(!valid(xml.replacingOccurrences(of: ">1.1.1<", with: ">1.1.2<")))
+    for field in ["SUFeedURL", "SUPublicEDKey", "CFBundleIdentifier", "SUVerifyUpdateBeforeExtraction"] {
+        var incomplete = info
+        incomplete.removeValue(forKey: field)
+        check(!valid(xml, actual: incomplete))
+    }
+    for badFeed in [feed.replacingOccurrences(of: "https:", with: "http:"), feed + "#fragment", "invalid"] {
+        check(UpdateConfiguration(info: ["SUFeedURL": badFeed, "SUPublicEDKey": key]) == .invalid)
+    }
+    check(UpdateConfiguration(info: ["SUFeedURL": feed, "SUPublicEDKey": "invalid"]) == .invalid)
+}

@@ -13,6 +13,14 @@ Keep Mic Toggle running. The mode is saved on this Mac. **Each Mac’s microphon
 
 For a single-key alternative, choose **Direct F13 → Enable Direct F13** if F13 is free. This replaces the previous hotkey and overrides normal F13 use. Choose **Monitor Only** to release the app’s shortcut and keep the indicator.
 
+### One-handed use
+
+On an extended keyboard with a reachable, unused **F13**, use **Direct F13**. A mouse click on the HUD also toggles without changing the selected shortcut. The HUD always toggles, even in Hold to Talk mode.
+
+**Unreleased source option** — choose **Direct ⌃⇧A → Enable Direct ⌃⇧A** for a left-hand chord on a US keyboard. The preset uses the physical A position. In 1.1.0 you can already record this combination under **Choose Shortcut…**. Check your layout, terminal and app bindings first. Some terminals treat Control–Shift–A like Control–A. Avoid unmodified typing keys. If you prefer another function key, record it with **Choose Shortcut…** and check whether your keyboard requires Fn.
+
+Only one shortcut is active. Choosing another replaces it and keeps any existing Hold to Talk preference. A registration failure returns to **Monitor Only**. Reopen the menu to check the selection. Choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** to return to the original binding. No keyboard remapper or additional shortcut is required.
+
 ## Settings and updates
 
 Open **Settings…** from the menu-bar mic. **General** uses the same keyboard shortcut, Hold to Talk and HUD preferences as the menu. **Updates** shows the app version and build, last check, manual check button and automatic-check switch.
@@ -37,9 +45,15 @@ The HUD works even in **Monitor Only**, which disables the keyboard shortcut. **
 
 - **MIC ON** (green) means the default input may transmit audio.
 - **MUTED** (red) means Mic Toggle confirmed mute.
-- **UNKNOWN** (amber) means mute is unconfirmed. Check the menu for the input and details.
+- **Amber warning triangle** (source build) shows the input name and **Mute unverified**. **UNKNOWN** means the name is unavailable. Long names are shortened in the middle. Hover for the full name and explanation. The toggle stays disabled while mute is uncertain.
 
 For multiple Macs, check each display separately and verify that each voice app follows that Mac’s default input. The HUD cannot show another Mac’s mic or an app using a different input.
+
+### Nimvo Microphone and uncertain mute
+
+Nimvo’s iPhone audio reaches macOS through a virtual input. The observed driver (0.1.0) publishes no device mute or input gain on its main element or mono channel. Process mute only affects the calling process. Mic Toggle cannot verify or change what another app hears through this input. Version 1.1.0 shows **UNKNOWN**. The source HUD shows **Nimvo Microphone** with an amber warning and **Mute unverified**. Both disable the HUD toggle and report `unsupported` (exit 2). The source build adds guidance to the menu and HUD tooltip.
+
+For isolation, pause the listening session first. In Nimvo on the iPhone, touch and hold the mic button and turn off **Use as Mac mic**. [Nimvo may automatically restore the previous Mac input](https://nimvo.cwb.sh/guides/use-iphone-as-mac-microphone/). Check the new default and the listening app’s actual input before resuming. Stopping the iPhone stream does not prove that the Mac is muted.
 
 ## Hold to Talk
 

@@ -234,7 +234,8 @@ check(HUDPosition.bottomRight.frame(in: visible)?.origin == NSPoint(x: -96, y: 4
 check(MicIcon(.muted).hudLabel == "MUTED")
 check(MicIcon(.unmuted).hudLabel == "MIC ON")
 for state in [State.unknown, .unsupported, .zeroUnverified] {
-    check(MicIcon(state).hudLabel == "UNKNOWN")
+    check(Snapshot(device: nil, state: state).hudLabel == "UNKNOWN")
+    check(Snapshot(device: a, state: state).hudLabel == a.name)
 }
 for scale in [1, 2] {
     let size = HUDPosition.topRight.frame(in: visible)!.size
@@ -601,6 +602,147 @@ func exerciseHUD() {
     check(!button.isEnabled)
 }
 exerciseHUD()
+
+// A process-only mute cannot serve as the device mute. The virtual input
+// starts without either of the two controls the device monitor can use.
+func exerciseVirtualInput() {
+    let driver = Fake()
+    let nimvo = Device(id: 91, uid: "dev.codewithbeto.duo.microphone.test", name: "Nimvo Microphone")
+    driver.device = nimvo
+    driver.native = false
+    driver.gain = false
+    let monitor = Controller(driver)
+    let control = Direct(driver, defaults: prefs)
+    let panel = MicHUD { _ in preconditionFailure("Unsupported input fired a HUD action") }
+    let button = panel.contentView as! Badge
+    let unsupported = monitor.observe().snapshot
+    check(unsupported.state == .unsupported && unsupported.device == nimvo)
+    check(unsupported.inputDetail.contains("unknown"))
+    check(unsupported.inputHelp?.contains("Use as Mac mic") == true)
+    check(!unsupported.inputHelp!.contains(nimvo.uid))
+    expectStatus(driver, "unsupported", 2)
+    button.show(unsupported, busy: false)
+    check(!button.isEnabled && button.toolTip?.contains("Nimvo") == true)
+    button.performClick(nil)
+    control.toggle(unsupported)
+    control.beginHold(unsupported)
+    check(control.message != nil && !control.busy && driver.writes.isEmpty)
+
+    // A same-named input is not sufficient for provider-specific guidance.
+    driver.device = Device(id: 92, uid: "other", name: nimvo.name)
+    let other = monitor.observe().snapshot
+    check(other.state == .unsupported && other.inputHelp?.contains("Nimvo") == false)
+
+    // The previous default may return live. No click or hold from the old
+    // device should open or silence this one, or produce a transition cue.
+    driver.device = a
+    driver.native = true
+    driver.mute = 0
+    let restored = monitor.observe()
+    check(restored.snapshot.state == .unmuted && restored.cue == nil)
+    control.toggleFromHUD(unsupported, current: restored.snapshot)
+    control.endHold()
+    check(driver.writes.isEmpty)
+    button.show(restored.snapshot, busy: false)
+    check(button.isEnabled && button.toolTip?.contains("Nimvo") == false)
+
+    // Recognition never overrides a future real control, or masks a read failure.
+    driver.device = nimvo
+    driver.mute = nil
+    let failed = monitor.observe().snapshot
+    check(failed.state == .unknown && failed.inputHelp == nil)
+    driver.mute = 1
+    let supported = monitor.observe().snapshot
+    check(supported.state == .muted && supported.inputHelp == nil)
+    driver.allows = false
+    control.toggle(supported)
+    check(control.message == "Input control is read-only" && driver.writes.isEmpty)
+    driver.allows = true
+    driver.accepts = false
+    control.toggle(supported)
+    check(!control.busy && control.message == "Input write failed")
+    check(monitor.observe().snapshot.state == .muted)
+}
+exerciseVirtualInput()
+
+// Only verified state chooses the toggle action. The name is presentation only.
+func exerciseNamedWarnings() {
+    let driver = Fake()
+    driver.native = false
+    driver.gain = false
+    let monitor = Controller(driver)
+    let panel = MicHUD { _ in preconditionFailure("Warning must not toggle") }
+    let badge = panel.contentView as! Badge
+    func show(_ name: String?) -> Snapshot {
+        driver.device = name.map { Device(id: 7, uid: "virtual", name: $0) }
+        let result = monitor.observe()
+        check(result.cue == nil)
+        badge.show(result.snapshot, busy: false)
+        return result.snapshot
+    }
+    let original = show("Nimvo Microphone")
+    check(original.hudLabel == "Nimvo Microphone" && !badge.isEnabled)
+    check(badge.toolTip?.contains("Mute unknown") == true)
+    check(badge.accessibilityLabel()?.contains(original.hudLabel) == true)
+    let longName = "Studio " + String(repeating: "🎙️ Audio Interface ", count: 30) + "Channel 12"
+    let renamed = show(longName)
+    check(renamed.hudLabel == longName && !badge.isEnabled)
+    check(badge.accessibilityLabel()?.contains(longName) == true)
+    check(badge.toolTip?.contains(longName) == true && badge.toolTip?.contains("Nimvo") == false)
+    for width: CGFloat in [88, 226, 440] {
+        panel.setContentSize(HUDSize(width).size)
+        for scale in [1, 2] {
+            func render(_ value: Snapshot) -> [UInt8] {
+                let image = NSImage(size: panel.frame.size, flipped: false) { rect in
+                    MicIcon(value.state).drawHUD(in: rect, label: value.hudLabel)
+                    return true
+                }
+                return mask(image, scale: scale)
+            }
+            let short = render(original), long = render(renamed)
+            check(short != long && long.first == 0 && long.last == 0)
+            let stride = Int(width) * scale
+            // Neither a long name nor its ellipsis may cover the warning triangle.
+            check((0..<(long.count / stride)).allSatisfy { y in
+                let start = y * stride
+                let part = start..<(start + stride / 4)
+                return short[part] == long[part]
+            })
+        }
+    }
+    for name in ["ON", "MIC ON", "Muted", "UNKNOWN"] {
+        let value = show(name)
+        check(value.hudLabel == "Input: " + name && !badge.isEnabled)
+        badge.performClick(nil)
+    }
+    check(show("  Desk\nMic  ").hudLabel == "Desk Mic")
+    check(show(" \t\n ").hudLabel == "UNKNOWN")
+    check(show("").hudLabel == "UNKNOWN")
+    check(show(nil).hudLabel == "UNKNOWN" && !badge.isEnabled)
+    check(badge.toolTip?.contains("Desk") == false)
+    driver.gain = true
+    driver.level = 0
+    let zero = show("Line In")
+    check(zero.state == .zeroUnverified && zero.hudLabel == "Line In" && !badge.isEnabled)
+    driver.level = nil
+    let failed = show("Line In")
+    check(failed.state == .unknown && failed.hudLabel == "Line In" && !badge.isEnabled)
+    driver.native = true
+    driver.mute = 1
+    check(show("Line In").hudLabel == "MUTED" && badge.isEnabled)
+    driver.mute = 0
+    driver.level = 0.5
+    driver.device = a
+    let live = monitor.observe().snapshot
+    badge.show(live, busy: false)
+    check(live.hudLabel == "MIC ON" && badge.isEnabled)
+    driver.native = false
+    driver.gain = false
+    check(show("Nimvo Microphone").hudLabel == original.hudLabel && !badge.isEnabled)
+    check(driver.writes.isEmpty)
+}
+exerciseNamedWarnings()
+
 // Local events go straight to the offscreen button. No system input is posted.
 func exerciseDrag() {
     let defaultsName = "MicToggleTests." + UUID().uuidString
@@ -717,6 +859,11 @@ func exerciseDrag() {
     check(combo.label == "⌥⇧⌘A" && combo.flags == 0xB00)
     check(KeyBinding(code: 46, modifiers: [.control,.option,.command], characters: "m")?.mode == .chord)
     check(KeyBinding(code: 105, modifiers: [], characters: "")?.mode == .single)
+    check(KeyBinding(code: 0, modifiers: [.control, .shift], characters: "a")?.mode == .leftHand)
+    check(Mode.leftHand.code == 0 && Mode.leftHand.flags == 0x1200)
+    check(Set(Mode.allCases.map(\.hotKeyID)).count == Mode.allCases.count)
+    check(Mode(rawValue: "Direct ⌃⌥⌘M") == .chord && Mode(rawValue: "Direct F13") == .single)
+    check(Mode(rawValue: "Custom Shortcut") == .custom)
     check(KeyBinding(code: 122, modifiers: [], characters: "")?.label == "F1")
     check(KeyBinding(code: 53, modifiers: [], characters: "") == nil)
     check(KeyBinding(code: 56, modifiers: [.shift], characters: "") == nil)
@@ -735,9 +882,31 @@ func exerciseDrag() {
     keys.event(.custom, pressed: true)
     keys.event(.custom, pressed: false)
     check(fired == 1)
+    var registrations = 0
+    var releases = 0
+    for selected in [Mode.chord, .single, .leftHand] {
+        keys.select(selected) { mode in
+            check(mode == selected && registrations == releases)
+            registrations += 1
+            return { releases += 1 }
+        }
+    }
+    check(keys.mode == .leftHand && registrations == 3 && releases == 2)
+    var ups = 0
+    keys.keyUp = { ups += 1 }
+    keys.event(.chord, pressed: true)
+    keys.event(.single, pressed: true)
+    keys.event(.leftHand, pressed: true)
+    keys.event(.leftHand, pressed: true)
+    keys.event(.leftHand, pressed: false)
+    check(fired == 2 && ups == 1)
+    keys.select(.leftHand) { _ in throw NSError(domain: "conflict", code: 1) }
+    keys.event(.leftHand, pressed: true)
+    check(keys.mode == .monitor && releases == 3 && fired == 2 && keys.error != nil)
     keys.select(.custom) { _ in throw NSError(domain: "conflict", code: 1) }
     check(keys.mode == .monitor && keys.error != nil)
 }
 exerciseDrag()
 MainActor.assumeIsolated { exerciseUpdates() }
+exerciseReleaseCheck()
 print("Passed \(count) simulated checks.")

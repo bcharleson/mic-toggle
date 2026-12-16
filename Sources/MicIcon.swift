@@ -12,6 +12,32 @@ extension State {
     }
 }
 
+extension Snapshot {
+    var inputName: String? {
+        guard let device else { return nil }
+        let name = device.name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return name.isEmpty ? nil : name
+    }
+
+    // This driver prefix selects help text only. Hardware readings always decide
+    // the state, including if a future Nimvo driver adds a real mute control.
+    var inputHelp: String? {
+        guard state == .unsupported else { return nil }
+        if device?.uid.hasPrefix("dev.codewithbeto.duo.microphone") == true {
+            return "Use Nimvo’s “Use as Mac mic” on iPhone. Check which input takes over."
+        }
+        return "No supported input mute or verified silent gain. Check the source."
+    }
+
+    var inputDetail: String {
+        switch state {
+        case .unsupported: return "Mute unknown · Unsupported input"
+        case .unknown: return inputName == nil ? "Input unidentified · Mute unknown" : "Mute unknown · Read failed"
+        default: return state.label
+        }
+    }
+}
+
 // Original artwork in an 18-point square, with the origin at bottom left.
 enum MicIcon: CaseIterable {
     case open, muted, uncertain

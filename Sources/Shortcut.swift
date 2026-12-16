@@ -5,12 +5,35 @@ enum Mode: String, CaseIterable {
     case monitor = "Monitor Only"
     case chord = "Direct ⌃⌥⌘M"
     case single = "Direct F13"
-
+    case leftHand = "Direct ⌃⇧A"
     case custom = "Custom Shortcut"
-    var hotKeyID: UInt32 { self == .custom ? 3 : (self == .chord ? 1 : 2) }
+    var hotKeyID: UInt32 {
+        switch self {
+        case .monitor: return 0
+        case .chord: return 1
+        case .single: return 2
+        case .custom: return 3
+        case .leftHand: return 4
+        }
+    }
 
-    var code: UInt32 { UInt32(self == .chord ? kVK_ANSI_M : kVK_F13) }
-    var flags: UInt32 { self == .chord ? UInt32(controlKey | optionKey | cmdKey) : 0 }
+    var code: UInt32 {
+        switch self {
+        case .chord: return UInt32(kVK_ANSI_M)
+        case .single: return UInt32(kVK_F13)
+        case .leftHand: return UInt32(kVK_ANSI_A)
+        case .monitor, .custom: preconditionFailure("Expected a preset")
+        }
+    }
+
+    var flags: UInt32 {
+        switch self {
+        case .chord: return UInt32(controlKey | optionKey | cmdKey)
+        case .single: return 0
+        case .leftHand: return UInt32(controlKey | shiftKey)
+        case .monitor, .custom: preconditionFailure("Expected a preset")
+        }
+    }
 }
 
 final class Shortcut {

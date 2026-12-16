@@ -41,7 +41,7 @@ struct KeyBinding: Codable, Equatable {
     }
 
     var mode: Mode {
-        for mode in [Mode.chord, .single] where code == mode.code && flags == mode.flags { return mode }
+        for mode in [Mode.chord, .single, .leftHand] where code == mode.code && flags == mode.flags { return mode }
         return .custom
     }
 

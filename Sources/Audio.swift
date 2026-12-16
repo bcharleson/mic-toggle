@@ -35,7 +35,7 @@ struct Audio: Hardware {
               id != kAudioObjectUnknown,
               get(id, address(kAudioDevicePropertyDeviceIsAlive), UInt32(0)) == 1,
               let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.isEmpty else { return nil }
-        return Device(id: id, uid: uid, name: string(id, kAudioObjectPropertyName) ?? "Default input")
+        return Device(id: id, uid: uid, name: string(id, kAudioObjectPropertyName) ?? "")
     }
 
     func has(_ control: Control, on device: Device) -> Bool {

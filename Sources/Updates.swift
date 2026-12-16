@@ -11,9 +11,10 @@ enum UpdateConfiguration: Equatable {
             return
         }
         guard let url = URLComponents(string: feed), url.scheme?.lowercased() == "https",
-              url.host?.isEmpty == false, url.user == nil, url.password == nil, url.fragment == nil,
+              url.url != nil, url.host?.isEmpty == false, url.user == nil, url.password == nil, url.fragment == nil,
               !feed.contains(where: { $0.isWhitespace }), !feed.contains("$("),
-              let bytes = Data(base64Encoded: key), bytes.count == 32, bytes.contains(where: { $0 != 0 })
+              let bytes = Data(base64Encoded: key), bytes.count == 32,
+              bytes.base64EncodedString() == key, bytes.contains(where: { $0 != 0 })
         else { self = .invalid; return }
         self = .ready
     }

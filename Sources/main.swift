@@ -22,6 +22,7 @@ import AppKit
     private var hudPosition = HUDPosition(rawValue: UserDefaults.standard.string(forKey: "hudPosition") ?? "") ?? .off
     private let device = NSMenuItem()
     private let detail = NSMenuItem()
+    private let inputHelp = NSMenuItem()
     private let warning = NSMenuItem()
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private lazy var inputRefresh = InputRefresh(schedule: { action in
@@ -39,7 +40,7 @@ import AppKit
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu.autoenablesItems = false
         menu.delegate = self
-        for item in [device, detail, warning, problem] {
+        for item in [device, detail, inputHelp, warning, problem] {
             item.isEnabled = false
             menu.addItem(item)
         }
@@ -61,7 +62,12 @@ import AppKit
                 command = item
             } else {
                 let submenu = NSMenu()
-                let notice = mode == .chord ? "Free this shortcut in other apps first" : "F13 will override its usual action"
+                let notice: String
+                switch mode {
+                case .single: notice = "F13 will override its usual action"
+                case .leftHand: notice = "Check other apps and terminal shortcuts first"
+                default: notice = "Free this shortcut in other apps first"
+                }
                 submenu.addItem(withTitle: notice, action: nil, keyEquivalent: "")
                 command = submenu.addItem(withTitle: "Enable " + mode.rawValue, action: nil, keyEquivalent: "")
                 item.submenu = submenu
@@ -304,13 +310,15 @@ import AppKit
             stopListening = audio.listen(to: current.device) { [weak self] in self?.inputRefresh.notified() }
         }
         displayed = current
-        detail.title = current.state.label
-        device.title = current.device?.name ?? "Default input unavailable"
+        detail.title = current.inputDetail
+        inputHelp.title = current.inputHelp ?? ""
+        inputHelp.isHidden = current.inputHelp == nil
+        device.title = current.inputName ?? "Default input unidentified"
         if let button = status.button {
             updateStatusTitle()
             button.image = MicIcon(current.state).image(warning: issue != nil)
             button.needsDisplay = true
-            let description = ["Default microphone", detail.title, device.title, issue ?? direct.holdDetail].compactMap { $0 }
+            let description = ["Default microphone", detail.title, device.title, current.inputHelp, issue ?? direct.holdDetail].compactMap { $0 }
             button.setAccessibilityLabel(description.joined(separator: ", "))
             button.toolTip = description.joined(separator: "\n")
         }

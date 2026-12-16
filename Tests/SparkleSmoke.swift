@@ -9,6 +9,10 @@ import Sparkle
         let infoData = try Data(contentsOf: contents.appendingPathComponent("Info.plist"))
         let info = try PropertyListSerialization.propertyList(from: infoData, format: nil) as! [String: Any]
         let framework = Bundle(for: SPUUpdater.self)
+        let comparator = SUStandardVersionComparator.default
+        precondition(comparator.compareVersion("3", toVersion: "4") == .orderedAscending)
+        precondition(comparator.compareVersion("4", toVersion: "5") == .orderedAscending)
+        precondition(comparator.compareVersion("5", toVersion: "5") == .orderedSame)
         precondition(framework.bundleURL.resolvingSymlinksInPath() ==
             contents.appendingPathComponent("Frameworks/Sparkle.framework").resolvingSymlinksInPath())
         precondition(info["SUEnableAutomaticChecks"] as? Bool == false)

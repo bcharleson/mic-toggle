@@ -67,6 +67,15 @@ private extension NSScreen {
     }
 }
 
+extension Snapshot {
+    var hudLabel: String {
+        let icon = MicIcon(state)
+        guard icon == .uncertain, let name = inputName else { return icon.hudLabel }
+        // A device may itself be named after one of the status labels.
+        return ["MIC ON", "ON", "MUTED", "UNKNOWN"].contains(name.uppercased()) ? "Input: " + name : name
+    }
+}
+
 extension MicIcon {
     var hudLabel: String {
         switch self {
@@ -84,7 +93,7 @@ extension MicIcon {
         }
     }
 
-    func drawHUD(in bounds: NSRect) {
+    func drawHUD(in bounds: NSRect, label: String? = nil) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(bounds)
         context.saveGState()
@@ -97,17 +106,50 @@ extension MicIcon {
         pill.fill()
         tint.withAlphaComponent(0.65).setStroke()
         pill.stroke()
+        if self == .uncertain {
+            drawWarning(label ?? hudLabel, in: context)
+            return
+        }
         context.saveGState()
         context.translateBy(x: 7, y: 4)
         draw(in: context, ink: tint.cgColor)
         context.restoreGState()
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: self == .uncertain ? 9 : 11, weight: .bold),
+            .font: NSFont.systemFont(ofSize: 11, weight: .bold),
             .foregroundColor: NSColor.white
         ]
         let size = hudLabel.size(withAttributes: attributes)
         hudLabel.draw(at: NSPoint(x: round(53 - size.width / 2), y: round((bounds.height - size.height) / 2)),
                       withAttributes: attributes)
+    }
+
+    private func drawWarning(_ name: String, in context: CGContext) {
+        context.setStrokeColor(tint.cgColor)
+        context.setLineWidth(1.55)
+        context.setLineJoin(.round)
+        context.setLineCap(.round)
+        context.move(to: CGPoint(x: 13, y: 20))
+        context.addLine(to: CGPoint(x: 5.7, y: 7))
+        context.addLine(to: CGPoint(x: 20.3, y: 7))
+        context.closePath()
+        context.strokePath()
+        context.move(to: CGPoint(x: 13, y: 15))
+        context.addLine(to: CGPoint(x: 13, y: 12))
+        context.strokePath()
+        context.setFillColor(tint.cgColor)
+        context.fillEllipse(in: CGRect(x: 12.1, y: 8.8, width: 1.8, height: 1.8))
+
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingMiddle
+        let title = NSFont.systemFont(ofSize: 8, weight: .semibold, width: .compressed)
+        let caption = NSFont.systemFont(ofSize: 7, weight: .medium, width: .condensed)
+        name.draw(in: NSRect(x: 22, y: 13, width: 60, height: 10), withAttributes: [
+            .font: title, .foregroundColor: NSColor.white, .paragraphStyle: style
+        ])
+        "Mute unverified".draw(in: NSRect(x: 22, y: 3, width: 60, height: 10), withAttributes: [
+            .font: caption, .foregroundColor: tint, .paragraphStyle: style
+        ])
     }
 }
 
@@ -189,9 +231,11 @@ final class Badge: NSButton {
         displayed = snapshot
         isEnabled = available
         let action = snapshot.state == .muted ? "Unmute" : "Mute"
-        toolTip = available ? action + " default microphone" : snapshot.state.label
-        toolTip = (toolTip ?? "") + " · Drag to move · Drag either end to resize"
-        setAccessibilityLabel("Default microphone, " + snapshot.state.label)
+        let detail = available ? action + " default microphone" : snapshot.inputDetail
+        let name = MicIcon(snapshot.state) == .uncertain ? snapshot.inputName : nil
+        toolTip = [name, detail, snapshot.inputHelp, "Drag to move · Drag either end to resize"]
+            .compactMap { $0 }.joined(separator: "\n")
+        setAccessibilityLabel(["Default microphone", name, snapshot.inputDetail].compactMap { $0 }.joined(separator: ", "))
         setAccessibilityHelp(toolTip)
         needsDisplay = true
     }
@@ -249,7 +293,7 @@ final class Badge: NSButton {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        MicIcon(displayed?.state ?? .unknown).drawHUD(in: bounds)
+        MicIcon(displayed?.state ?? .unknown).drawHUD(in: bounds, label: displayed?.hudLabel)
         if let resizeHint {
             NSCursor.resizeLeftRight.image.draw(in: resizeHint)
         }
