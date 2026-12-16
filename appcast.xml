@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Mic Toggle</title>
+        <item>
+            <title>1.1.1</title>
+            <description><![CDATA[<p>Install Mic Toggle 1.1.1 manually once to enable Sparkle updates. Automatic checks are optional.</p><p>Unsupported inputs now show their name and a mute warning. Control–Shift–A is available as an optional shortcut. Existing shortcut selections are preserved.</p><p>Requires macOS 13 or later. Ad hoc signed and unnotarized.</p>]]></description>
+            <pubDate>Wed, 16 Dec 2026 03:02:57 -0800</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/bcharleson/mic-toggle/releases/download/v1.1.1/MicToggle-1.1.1-macOS-universal.zip" length="2375802" type="application/octet-stream" sparkle:edSignature="CKeo0UhgSyHD3taYCMKvTdSI4Cs7sPGeQMz8e2ORtYy2IMz8iRQv+c/0gBc0diEZuR9O2P82SoqodRbmiU5yAw=="/>
+        </item>
+    </channel>
+</rss>
