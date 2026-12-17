@@ -15,7 +15,7 @@ import AppKit
     private var holdEnabled = UserDefaults.standard.bool(forKey: "holdToTalk")
     private var verification: Timer?
     private var cueGate = CueGate()
-    private var cueRecheck: Timer?
+    private var muteLock = MuteLock(saved: UserDefaults.standard.dictionary(forKey: "muteLock") as? [String: String] ?? [:])
     private let menu = NSMenu()
     private let hudMenu = NSMenu()
     private let sizeMenu = NSMenu()
@@ -276,9 +276,14 @@ import AppKit
         // Only a pending shortcut, menu or HUD request counts as deliberate.
         let intentional = direct.busy
         let (current, observed) = mic.observe()
-        let cue = cueGate.pass(current, cue: observed, intentional: intentional,
-                               at: ProcessInfo.processInfo.systemUptime)
-        scheduleCueRecheck()
+        let now = ProcessInfo.processInfo.systemUptime
+        let cue = cueGate.pass(current, cue: observed, intentional: intentional, at: now)
+        if intentional, observed != nil, let input = current.device {
+            muteLock.choose(current.state, for: input)
+            UserDefaults.standard.set(muteLock.saved, forKey: "muteLock")
+        } else if !direct.busy {
+            enforceLock(current, at: now)
+        }
         direct.verify(current, timedOut: timedOut)
         updateVerificationTimer()
         let active = shortcut.mode != .monitor
@@ -289,7 +294,9 @@ import AppKit
         let idleLive = holdItem.state == .on && !direct.busy && current.state == .unmuted
         let warnings = [direct.message, shortcut.error,
                         idleLive ? "Mic on · uncheck Hold to Talk to toggle" : nil,
-                        cueGate.overridden ? "macOS keeps resetting mute (Listen for Siri?) · cues paused" : nil].compactMap { $0 }
+                        muteLock.paused(at: now) ? "Mute keeps changing · lock paused" :
+                            (cueGate.overridden ? "macOS keeps changing mute (Listen for Siri?) · restoring your choice" : nil)
+                       ].compactMap { $0 }
         let issue = warnings.isEmpty ? nil : warnings.joined(separator: " · ")
         let note = issue ?? direct.holdDetail ?? ""
         let needsWarning = issue != nil
@@ -342,16 +349,15 @@ import AppKit
         warning.isHidden = sound?.play() == true
     }
 
-    private func scheduleCueRecheck() {
-        guard cueGate.waiting, cueRecheck == nil else { return }
-        let timer = Timer(timeInterval: CueGate.settle, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.cueRecheck = nil
-                _ = self?.refresh()
-            }
-        }
-        cueRecheck = timer
-        RunLoop.main.add(timer, forMode: .common)
+    // Restore the user's last choice only through the mute bit, which every
+    // locked input has. The write's own notification is outside, so silent.
+    private func enforceLock(_ snapshot: Snapshot, at now: TimeInterval) {
+        guard let input = snapshot.device, audio.has(.mute, on: input),
+              let target = muteLock.desired[input.uid].map({ $0 == .muted ? Float(1) : 0 }),
+              audio.read(.mute, on: input) != target, audio.matches(input),
+              audio.writable(.mute, on: input),
+              let value = muteLock.correction(for: snapshot, at: now) else { return }
+        _ = audio.write(value, to: .mute, on: input)
     }
 }
 

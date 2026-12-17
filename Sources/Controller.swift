@@ -117,42 +117,63 @@ final class InputRefresh {
     }
 }
 
-// Sound cues confirm deliberate changes. Some system services pulse the mute
-// bit while restarting their own capture. With Listen for Siri on, corespeechd
-// mutes and reopens the built-in mic every few seconds. Cue an outside change
-// only after it holds, and stay silent while outside flips keep arriving.
+// Sound cues confirm deliberate changes only. Outside services rewrite the
+// mute bit on their own schedule. With Listen for Siri on, corespeechd opens
+// and closes the built-in mic every few seconds. Those changes never cue.
 struct CueGate {
-    static let settle: TimeInterval = 0.75
     static let window: TimeInterval = 20
     static let limit = 4
-    private var candidate: (cue: Cue, snapshot: Snapshot, since: TimeInterval)?
     private var flips: [TimeInterval] = []
-    var waiting: Bool { candidate != nil }
     var overridden: Bool { flips.count >= Self.limit }
 
     mutating func pass(_ snapshot: Snapshot, cue: Cue?, intentional: Bool, at now: TimeInterval) -> Cue? {
         flips.removeAll { now - $0 > Self.window }
-        if let cue {
-            if intentional {
-                candidate = nil
-                return cue
-            }
-            flips.append(now)
-            // A flip back before the first one settled was a pulse.
-            if let pending = candidate, pending.cue != cue {
-                candidate = nil
-            } else {
-                candidate = (cue, snapshot, now)
-            }
+        guard let cue else { return nil }
+        if intentional { return cue }
+        flips.append(now)
+        return nil
+    }
+}
+
+// Off stays off and on stays on. Remember the state the user last chose on
+// each input (by UID) and quietly restore it when something else flips the
+// mute bit. An input with no recorded choice is left alone. Restores are
+// spaced out, and a sustained fight pauses the lock instead of spinning.
+struct MuteLock {
+    static let spacing: TimeInterval = 0.2
+    static let burst = 15
+    static let window: TimeInterval = 10
+    static let pause: TimeInterval = 10
+    private(set) var desired: [String: State]
+    private var restores: [TimeInterval] = []
+    private var pausedUntil: TimeInterval = -.infinity
+
+    init(saved: [String: String] = [:]) {
+        desired = saved.compactMapValues { $0 == "muted" ? .muted : ($0 == "unmuted" ? .unmuted : nil) }
+    }
+
+    var saved: [String: String] { desired.mapValues { $0 == .muted ? "muted" : "unmuted" } }
+
+    func paused(at now: TimeInterval) -> Bool { now < pausedUntil }
+
+    mutating func choose(_ state: State, for device: Device) {
+        guard state == .muted || state == .unmuted else { return }
+        desired[device.uid] = state
+    }
+
+    // The mute value to write now, or nil to leave the input alone.
+    mutating func correction(for snapshot: Snapshot, at now: TimeInterval) -> Float? {
+        guard let device = snapshot.device, let want = desired[device.uid],
+              snapshot.state == .muted || snapshot.state == .unmuted, snapshot.state != want,
+              !paused(at: now) else { return nil }
+        restores.removeAll { now - $0 > Self.window }
+        if let last = restores.last, now - last < Self.spacing { return nil }
+        if restores.count >= Self.burst {
+            pausedUntil = now + Self.pause
+            restores.removeAll()
             return nil
         }
-        guard let pending = candidate else { return nil }
-        guard snapshot == pending.snapshot else {
-            candidate = nil
-            return nil
-        }
-        guard now - pending.since >= Self.settle else { return nil }
-        candidate = nil
-        return overridden ? nil : pending.cue
+        restores.append(now)
+        return want == .muted ? 1 : 0
     }
 }
