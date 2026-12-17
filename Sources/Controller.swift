@@ -1,3 +1,5 @@
+import Foundation
+
 enum Control { case mute, level }
 
 enum State: Equatable {
@@ -112,5 +114,45 @@ final class InputRefresh {
             self.pending = false
             self.refresh()
         }
+    }
+}
+
+// Sound cues confirm deliberate changes. Some system services pulse the mute
+// bit while restarting their own capture. With Listen for Siri on, corespeechd
+// mutes and reopens the built-in mic every few seconds. Cue an outside change
+// only after it holds, and stay silent while outside flips keep arriving.
+struct CueGate {
+    static let settle: TimeInterval = 0.75
+    static let window: TimeInterval = 20
+    static let limit = 4
+    private var candidate: (cue: Cue, snapshot: Snapshot, since: TimeInterval)?
+    private var flips: [TimeInterval] = []
+    var waiting: Bool { candidate != nil }
+    var overridden: Bool { flips.count >= Self.limit }
+
+    mutating func pass(_ snapshot: Snapshot, cue: Cue?, intentional: Bool, at now: TimeInterval) -> Cue? {
+        flips.removeAll { now - $0 > Self.window }
+        if let cue {
+            if intentional {
+                candidate = nil
+                return cue
+            }
+            flips.append(now)
+            // A flip back before the first one settled was a pulse.
+            if let pending = candidate, pending.cue != cue {
+                candidate = nil
+            } else {
+                candidate = (cue, snapshot, now)
+            }
+            return nil
+        }
+        guard let pending = candidate else { return nil }
+        guard snapshot == pending.snapshot else {
+            candidate = nil
+            return nil
+        }
+        guard now - pending.since >= Self.settle else { return nil }
+        candidate = nil
+        return overridden ? nil : pending.cue
     }
 }

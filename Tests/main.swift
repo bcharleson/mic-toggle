@@ -906,6 +906,42 @@ func exerciseDrag() {
     keys.select(.custom) { _ in throw NSError(domain: "conflict", code: 1) }
     check(keys.mode == .monitor && keys.error != nil)
 }
+func exerciseCueGate() {
+    let muted = Snapshot(device: a, state: .muted)
+    let live = Snapshot(device: a, state: .unmuted)
+    var gate = CueGate()
+    // Deliberate toggles cue at once.
+    check(gate.pass(muted, cue: .mute, intentional: true, at: 0) == .mute)
+    check(gate.pass(live, cue: .unmute, intentional: true, at: 0.1) == .unmute && !gate.waiting)
+    // A brief outside pulse stays silent.
+    check(gate.pass(muted, cue: .mute, intentional: false, at: 1) == nil && gate.waiting)
+    check(gate.pass(live, cue: .unmute, intentional: false, at: 1.05) == nil && !gate.waiting)
+    // A lasting outside change cues once after it settles.
+    var lasting = CueGate()
+    check(lasting.pass(muted, cue: .mute, intentional: false, at: 0) == nil)
+    check(lasting.pass(muted, cue: nil, intentional: false, at: 0.5) == nil)
+    check(lasting.pass(muted, cue: nil, intentional: false, at: 0.8) == .mute)
+    check(lasting.pass(muted, cue: nil, intentional: false, at: 2) == nil)
+    // Repeated pulses (corespeechd every ~3.4 s) are flagged and never cue.
+    var siri = CueGate()
+    var time = 0.0
+    for _ in 0..<3 {
+        check(siri.pass(muted, cue: .mute, intentional: false, at: time) == nil)
+        check(siri.pass(live, cue: .unmute, intentional: false, at: time + 0.05) == nil)
+        time += 3.4
+    }
+    check(siri.overridden)
+    check(siri.pass(muted, cue: .mute, intentional: false, at: time) == nil)
+    check(siri.pass(muted, cue: nil, intentional: false, at: time + 1) == nil)
+    check(siri.pass(live, cue: .unmute, intentional: true, at: time + 1.1) == .unmute)
+    // The hint clears once the pulses stop.
+    check(siri.pass(live, cue: nil, intentional: false, at: time + 30) == nil && !siri.overridden)
+    // A device change drops a pending cue.
+    var moved = CueGate()
+    _ = moved.pass(muted, cue: .mute, intentional: false, at: 0)
+    check(moved.pass(Snapshot(device: b, state: .muted), cue: nil, intentional: false, at: 1) == nil && !moved.waiting)
+}
+exerciseCueGate()
 exerciseDrag()
 MainActor.assumeIsolated { exerciseUpdates() }
 exerciseReleaseCheck()

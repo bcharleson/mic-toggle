@@ -14,6 +14,8 @@ import AppKit
     private let holdItem = NSMenuItem(title: "Hold to Talk", action: #selector(changeHold), keyEquivalent: "")
     private var holdEnabled = UserDefaults.standard.bool(forKey: "holdToTalk")
     private var verification: Timer?
+    private var cueGate = CueGate()
+    private var cueRecheck: Timer?
     private let menu = NSMenu()
     private let hudMenu = NSMenu()
     private let sizeMenu = NSMenu()
@@ -271,7 +273,12 @@ import AppKit
 
     @discardableResult
     private func refresh(timedOut: Bool = false) -> Snapshot {
-        let (current, cue) = mic.observe()
+        // Only a pending shortcut, menu or HUD request counts as deliberate.
+        let intentional = direct.busy
+        let (current, observed) = mic.observe()
+        let cue = cueGate.pass(current, cue: observed, intentional: intentional,
+                               at: ProcessInfo.processInfo.systemUptime)
+        scheduleCueRecheck()
         direct.verify(current, timedOut: timedOut)
         updateVerificationTimer()
         let active = shortcut.mode != .monitor
@@ -281,7 +288,8 @@ import AppKit
             (active ? "Hold to Talk (mute first)" : "Hold to Talk (choose a shortcut)")
         let idleLive = holdItem.state == .on && !direct.busy && current.state == .unmuted
         let warnings = [direct.message, shortcut.error,
-                        idleLive ? "Mic on · uncheck Hold to Talk to toggle" : nil].compactMap { $0 }
+                        idleLive ? "Mic on · uncheck Hold to Talk to toggle" : nil,
+                        cueGate.overridden ? "macOS keeps resetting mute (Listen for Siri?) · cues paused" : nil].compactMap { $0 }
         let issue = warnings.isEmpty ? nil : warnings.joined(separator: " · ")
         let note = issue ?? direct.holdDetail ?? ""
         let needsWarning = issue != nil
@@ -301,6 +309,7 @@ import AppKit
         hud?.hudSize = hudSize
         hud?.update(current, busy: direct.busy, at: hudPosition)
         syncSettings()
+        play(cue)
         guard displayed != current || problem.title != note || showingWarning != needsWarning else { return current }
         showingWarning = needsWarning
         problem.title = note
@@ -322,12 +331,27 @@ import AppKit
             button.setAccessibilityLabel(description.joined(separator: ", "))
             button.toolTip = description.joined(separator: "\n")
         }
-        if let cue {
-            let sound = sounds[cue] ?? nil
-            sound?.stop()
-            warning.isHidden = sound?.play() == true
-        }
         return current
+    }
+
+    // A settled outside change can arrive after the display already matches.
+    private func play(_ cue: Cue?) {
+        guard let cue else { return }
+        let sound = sounds[cue] ?? nil
+        sound?.stop()
+        warning.isHidden = sound?.play() == true
+    }
+
+    private func scheduleCueRecheck() {
+        guard cueGate.waiting, cueRecheck == nil else { return }
+        let timer = Timer(timeInterval: CueGate.settle, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.cueRecheck = nil
+                _ = self?.refresh()
+            }
+        }
+        cueRecheck = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 }
 
