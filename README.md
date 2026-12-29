@@ -1,10 +1,18 @@
 # Mic Toggle
 
+Mic Toggle is a free, open source menu bar app for macOS. It shows whether this Mac’s default microphone is muted, and it can mute or unmute that input.
+
 Use **Control–Option–Command–M (⌃⌥⌘M)** to mute or unmute your Mac’s default microphone. Mic Toggle handles the shortcut itself and shows the input state in the menu bar. No separate workflow is required. The app does not record audio.
+
+If you use more than one Mac, install a copy on each computer. Each Mac runs its own copy, and you control that Mac’s mic locally from its own menu bar or shortcut, so you always know which Mac is listening. The Macs do not communicate with each other. Mic Toggle has no network listener.
+
+A fresh Mac starts in **Monitor Only**: the keyboard shortcut is off, but the menu bar indicator and HUD still show mic state.
+
+Mic Toggle reads and changes the default input’s mute and level controls through Core Audio. It does not open a recording stream, and `Info.plist` has no microphone usage description. Network use is limited to optional update checks. The app uses no analytics.
 
 ## Set up the shortcut
 
-1. [Install Mic Toggle 1.1.0](#install-mic-toggle-110) and open it from Applications. Click the microphone in the menu bar. A fresh Mac starts in **Monitor Only**, so the app has no shortcut until you choose one.
+1. [Install Mic Toggle 1.1.1](#install-mic-toggle-111) and open it from Applications. Click the microphone in the menu bar. A fresh Mac starts in **Monitor Only**, so the app has no shortcut until you choose one.
 2. Check that **⌃⌥⌘M** is free. If another app or service uses it, [resolve the conflict](#troubleshooting) first. Only one control should handle each press.
 3. Choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M**. Reopen the menu and confirm the checkmark beside **Direct ⌃⌥⌘M**.
 4. Outside a call, press the shortcut once. Check the icon and device name. If the change is confirmed, press again to restore the starting state. If the icon is hollow or a warning appears, check the input controls before pressing again.
@@ -17,7 +25,7 @@ For a single-key alternative, choose **Direct F13 → Enable Direct F13** if F13
 
 On an extended keyboard with a reachable, unused **F13**, use **Direct F13**. A mouse click on the HUD also toggles without changing the selected shortcut. The HUD always toggles, even in Hold to Talk mode.
 
-**Unreleased source option** — choose **Direct ⌃⇧A → Enable Direct ⌃⇧A** for a left-hand chord on a US keyboard. The preset uses the physical A position. In 1.1.0 you can already record this combination under **Choose Shortcut…**. Check your layout, terminal and app bindings first. Some terminals treat Control–Shift–A like Control–A. Avoid unmodified typing keys. If you prefer another function key, record it with **Choose Shortcut…** and check whether your keyboard requires Fn.
+Version 1.1.1 includes **Direct ⌃⇧A**. Choose **Direct ⌃⇧A → Enable Direct ⌃⇧A** for a left-hand chord on a US keyboard. The preset uses the physical A position. You can also record this combination under **Choose Shortcut…**. Check your layout, terminal and app bindings first. Some terminals treat Control-Shift-A like Control-A. Avoid unmodified typing keys. If you prefer another function key, record it with **Choose Shortcut…** and check whether your keyboard requires Fn.
 
 Only one shortcut is active. Choosing another replaces it and keeps any existing Hold to Talk preference. A registration failure returns to **Monitor Only**. Reopen the menu to check the selection. Choose **Direct ⌃⌥⌘M → Enable Direct ⌃⌥⌘M** to return to the original binding. No keyboard remapper or additional shortcut is required.
 
@@ -25,7 +33,7 @@ Only one shortcut is active. Choosing another replaces it and keeps any existing
 
 Open **Settings…** from the menu-bar mic. **General** uses the same keyboard shortcut, Hold to Talk and HUD preferences as the menu. **Updates** shows the app version and build, last check, manual check button and automatic-check switch.
 
-**Updates are inactive in the 1.1.0 download.** No feed, EdDSA public key or stable signing identity ships with it, so updates are manual: download a newer release yourself. The menu explains this and the update controls stay disabled. The mic, HUD and shortcuts work offline. With release configuration, automatic checks are opt-in. A scheduled update shows **Update available** in the menu bar. Open the menu and select the update to review it in Sparkle. Installation requires a user choice. [Release setup and testing](UPDATES.md) covers hosting downloads and the feed in one repository.
+The 1.1.1 download includes Sparkle update checks against `https://bcharleson.github.io/mic-toggle/appcast.xml`. Automatic checks start off, and automatic installation stays off. Use **Check for Updates**, or turn on automatic checks in Settings. A scheduled update shows **Update available** in the menu bar. Open the menu and select the update to review it in Sparkle. Installation requires a user choice. The mic, HUD and shortcuts work offline. A local build with no feed or public key leaves updates inactive. [Release setup and testing](UPDATES.md) covers hosting downloads and the feed in one repository.
 
 ## Custom shortcut
 
@@ -45,13 +53,13 @@ The HUD works even in **Monitor Only**, which disables the keyboard shortcut. **
 
 - **MIC ON** (green) means the default input may transmit audio.
 - **MUTED** (red) means Mic Toggle confirmed mute.
-- **Amber warning triangle** (source build) shows the input name and **Mute unverified**. **UNKNOWN** means the name is unavailable. Long names are shortened in the middle. Hover for the full name and explanation. The toggle stays disabled while mute is uncertain.
+- **Amber warning triangle** shows the input name and **Mute unverified**. **UNKNOWN** means the name is unavailable. Long names are shortened in the middle. Hover for the full name and explanation. The toggle stays disabled while mute is uncertain.
 
 For multiple Macs, check each display separately and verify that each voice app follows that Mac’s default input. The HUD cannot show another Mac’s mic or an app using a different input.
 
 ### Nimvo Microphone and uncertain mute
 
-Nimvo’s iPhone audio reaches macOS through a virtual input. The observed driver (0.1.0) publishes no device mute or input gain on its main element or mono channel. Process mute only affects the calling process. Mic Toggle cannot verify or change what another app hears through this input. Version 1.1.0 shows **UNKNOWN**. The source HUD shows **Nimvo Microphone** with an amber warning and **Mute unverified**. Both disable the HUD toggle and report `unsupported` (exit 2). The source build adds guidance to the menu and HUD tooltip.
+Nimvo’s iPhone audio reaches macOS through a virtual input. The observed driver (0.1.0) publishes no device mute or input gain on its main element or mono channel. Process mute only affects the calling process. Mic Toggle cannot verify or change what another app hears through this input. Version 1.1.0 shows **UNKNOWN**. Version 1.1.1 shows **Nimvo Microphone** with an amber warning and **Mute unverified**. Both disable the HUD toggle and report `unsupported` (exit 2). Version 1.1.1 adds guidance to the menu and HUD tooltip.
 
 For isolation, pause the listening session first. In Nimvo on the iPhone, touch and hold the mic button and turn off **Use as Mac mic**. [Nimvo may automatically restore the previous Mac input](https://nimvo.cwb.sh/guides/use-iphone-as-mac-microphone/). Check the new default and the listening app’s actual input before resuming. Stopping the iPhone stream does not prove that the Mac is muted.
 
@@ -67,22 +75,22 @@ Release requests mute on the original device, even after a short tap. A switch o
 
 **Check the slashed mic after release.** Mute can be retried once during a roughly 750 ms verification window. A missing key-up, stalled app, crash, disconnect or late driver write can leave a mic live. Stop speaking and use the device’s own mute if uncertain.
 
-## Install Mic Toggle 1.1.0
+## Install Mic Toggle 1.1.1
 
-[Mic Toggle 1.1.0](https://github.com/bcharleson/mic-toggle/releases/tag/v1.1.0) requires **macOS 13 or later**. The universal ZIP contains both Apple silicon (`arm64`) and Intel (`x86_64`) code. **Intel runtime is unverified.** The only Intel check was a read-only status command under Rosetta on Apple silicon. No developer tools are needed to use the prebuilt app.
+[Mic Toggle 1.1.1](https://github.com/bcharleson/mic-toggle/releases/tag/v1.1.1) is the latest published release. It requires **macOS 13 or later**. The universal ZIP contains both Apple silicon (`arm64`) and Intel (`x86_64`) code. **Intel runtime is unverified.** The only Intel check was a read-only status command under Rosetta on Apple silicon. No developer tools are needed to use the prebuilt app.
 
 **macOS may block the app from opening.** The app is signed ad hoc and has not been notarized by Apple. Leave security settings in place if macOS blocks it. A matching checksum verifies the file against the expected bytes. It cannot authenticate the publisher or guarantee that the app will open.
 
 1. Download both release files into the same folder. Keep the original filenames.
-   - [`MicToggle-1.1.0-macOS-universal.zip`](https://github.com/bcharleson/mic-toggle/releases/download/v1.1.0/MicToggle-1.1.0-macOS-universal.zip) contains Mic Toggle.app. The MIT license is in this repository and the Sparkle license is inside the app.
-   - [`MicToggle-1.1.0-macOS-universal.zip.sha256`](https://github.com/bcharleson/mic-toggle/releases/download/v1.1.0/MicToggle-1.1.0-macOS-universal.zip.sha256) contains the ZIP’s SHA-256 checksum.
+   - [`MicToggle-1.1.1-macOS-universal.zip`](https://github.com/bcharleson/mic-toggle/releases/download/v1.1.1/MicToggle-1.1.1-macOS-universal.zip) contains Mic Toggle.app. The MIT license is in this repository and the Sparkle license is inside the app.
+   - [`MicToggle-1.1.1-macOS-universal.zip.sha256`](https://github.com/bcharleson/mic-toggle/releases/download/v1.1.1/MicToggle-1.1.1-macOS-universal.zip.sha256) contains the ZIP’s SHA-256 checksum.
 2. Open Terminal in that folder and run the following command.
 
    ```sh
-   shasum -a 256 -c MicToggle-1.1.0-macOS-universal.zip.sha256
+   shasum -a 256 -c MicToggle-1.1.1-macOS-universal.zip.sha256
    ```
 
-   Continue only if you see `MicToggle-1.1.0-macOS-universal.zip: OK`. The expected SHA-256 is `5c6a9c38e025089acbe7ae3c9f0838f90f5add01921c12716807b87206a82e1a`.
+   Continue only if you see `MicToggle-1.1.1-macOS-universal.zip: OK`. The expected SHA-256 is `efabc3bdc483d26c76177e813487c42acd6fed283f6b4472a958ac70178ae74d`.
 3. Double-click the ZIP in Finder and drag `Mic Toggle.app` into Applications. Quit any older copy before replacing it.
 4. Open Mic Toggle from Applications, then [set up the shortcut](#set-up-the-shortcut).
 
@@ -106,7 +114,7 @@ To switch builds safely, wait until outside calls. Confirm **Monitor Only** in t
 
 **Treat the hollow mic as potentially live.** Hover for details or use VoiceOver. An exclamation mark beside the icon signals a shortcut or input-control warning, including a live mic between holds. macOS tints the icon for the current menu bar. Auto-hide and limited space can hide it. Source builds also generate `build/StatusPreview.png` with simulated light and dark appearances.
 
-A soft low tone indicates mute and a higher tone indicates unmute. Version 1.1.0 raises both tones by 3.5 dB compared with 1.0.1. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. External changes count. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
+A soft low tone indicates mute and a higher tone indicates unmute. Version 1.1.0 raises both tones by 3.5 dB compared with 1.0.1. Both last 100 ms and use the current audio output. Only transitions observed between two verified states on the same input produce a cue. On current main, only a change you make in Mic Toggle plays a cue. Outside changes stay silent. The published 1.1.1 release still cues a verified outside change on the same input. Launch, repeated readings, device switches and recovery from an uncertain state are silent. An external action may also produce its own sound.
 
 ## Troubleshooting
 
@@ -132,7 +140,7 @@ If registration fails, the menu shows a warning and the app returns to Monitor O
 
 Run one copy per Mac and select one direct shortcut on each. Confirm each agent uses the system default input. Mute the current mic before opening the next one. Verify the other Macs show slashed mics, then manually unmute only the intended Mac. If any reading is uncertain, pause that voice session or disconnect its input first. Recheck after switching headsets or waking a Mac.
 
-Each Mac is independent. There is no cross-Mac coordination or automatic unmute. For a copy installed in Applications, a local agent can read one snapshot with `"/Applications/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
+Each Mac is independent. There is no cross-Mac coordination. On current main, after you mute or unmute an input in Mic Toggle, the app remembers that choice for the input and restores it if something else changes the mute switch, including after an outside mute. This restore also runs in Monitor Only, and the saved choice survives a relaunch. If mute keeps changing, the restore pauses and then tries again. The published 1.1.1 release does not restore mute state this way. In 1.1.1, an outside mute or unmute stays as the other control left it. For a copy installed in Applications, a local agent can read one snapshot with `"/Applications/Mic Toggle.app/Contents/MacOS/MicToggle" --status`. See [AGENTS.md](AGENTS.md) for the JSON schema, exit codes and limits. This command reads the live input properties. Skip it during simulated testing.
 
 See the [real-device checklist and future options](VOICE.md) for checking which input a voice app uses and planning safe handoffs.
 
@@ -165,15 +173,19 @@ For a manual check, leave calls, dictation and recordings. Use a private locatio
 
 1. Note the default input, mute state and gain. Confirm the menu names that device. Check the icon, tooltip and VoiceOver label on light and dark menu bars.
 2. Press the selected direct shortcut once. Compare with the input controls. Expect one tone for a verified change and no repeat when holding a direct key. Toggle back and verify the original level.
-3. If available, change mute externally and restore it. Switch inputs and back. Check for a silent device change. Verify warnings on unavailable inputs and check that a hollow mic never reports definite mute.
+3. If you are using the published 1.1.1 release, change mute externally and restore it. Switch inputs and back. Check for a silent device change. Verify warnings on unavailable inputs and check that a hollow mic never reports definite mute. If you build from current main, an outside mute or unmute can be restored to the last state you chose in Mic Toggle, including in Monitor Only.
 4. If a change fails, inspect the menu and actual device controls before retrying. Restore the original input, level and mute state before returning to a call.
 
 ## Privacy and dependencies
 
-The app reads device properties without opening a recording stream. It records no audio and uses no analytics. The default build makes no update requests. In a configured build, Sparkle uses the network for manual checks, optional automatic checks and requested downloads. The selected shortcut, Hold to Talk setting, HUD placement and size, update preferences and saved device levels stay on this Mac. Do not include preferences or personal device details in reports.
+The app reads device properties without opening a recording stream. It records no audio and uses no analytics. Shortcuts use registered Carbon hotkeys. Custom shortcut recording uses a local event monitor inside the app. The default build makes no update requests. In a configured build, Sparkle uses the network for manual checks, optional automatic checks and requested downloads. The selected shortcut, Hold to Talk setting, HUD placement and size, update preferences, saved device levels and, on current main, the saved mute choice stay on this Mac. Do not include preferences or personal device details in reports.
 
 The code uses Swift and the macOS SDK (AppKit, Foundation, Core Graphics, Core Audio and Carbon hot key APIs). The shell build uses installed tools including xcrun, swiftc, plutil, iconutil and codesign. The app embeds the official Sparkle framework and its license. Local builds need no signing credentials. Original vector paths live in `Sources/MicIcon.swift`. `Tools/main.swift` renders the icon and previews. `Sources/Cue.swift` synthesizes the tones. Generated artifacts stay under the ignored `build/` directory.
 
+## Contributing
+
+Mic Toggle is open source under the MIT license. Report bugs and ideas in [Issues](https://github.com/bcharleson/mic-toggle/issues), and send changes as [pull requests](https://github.com/bcharleson/mic-toggle/pulls). Leave personal device details out of reports.
+
 ## License
 
-[MIT License](LICENSE) · Copyright (c) 2026 Mic Toggle contributors
+Mic Toggle is released under the [MIT License](LICENSE). Copyright (c) 2026 Mic Toggle contributors.
